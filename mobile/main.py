@@ -52,6 +52,9 @@ class ArthApp(MDApp):
 
     def build(self):
         self.title = "ARTH"
+        from kivy.utils import platform
+        if platform in ("macosx", "linux", "win"):
+            Window.size = (390, 812)
         self.theme_cls.primary_palette = "Blue"
         Window.clearcolor = (1, 1, 1, 1)
         manager = ScreenManager()

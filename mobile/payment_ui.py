@@ -7,6 +7,7 @@ from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp
 from kivy.uix.widget import Widget
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.gridlayout import GridLayout
 from kivy.core.clipboard import Clipboard
 try:
     from .onboarding_ui import label, button, field
@@ -14,12 +15,14 @@ try:
     from .payment_data import parse_amount, parse_identifier, parse_recipient
     from .pending_payment import PendingStore
     from .camera_ui import DemoScanner
+    from .ui_components import success_badge
 except ImportError:
     from onboarding_ui import label, button, field
     from dashboard_data import inr
     from payment_data import parse_amount, parse_identifier, parse_recipient
     from pending_payment import PendingStore
     from camera_ui import DemoScanner
+    from ui_components import success_badge
 
 class QRDisplay(Widget):
     def __init__(self, **kwargs):
@@ -51,13 +54,33 @@ class QRDisplay(Widget):
                         Rectangle(pos=(x+col*step, y+(n-1-row)*step), size=(step, step))
 
 def install_payment_screens(manager, make, nav, go, run):
-    send, outer, body = make("send", "Send demo money")
+    send, outer, body = make("send", "Transfer")
     body.add_widget(label("ARTH demo network only. No real funds.", 56))
-    recipient = field("Demo mobile number or ARTH ID")
-    amount = field("Amount in INR")
+    recipient = field("To: demo mobile number or ARTH ID")
+    amount = field("Enter amount (INR)")
     send_status = label("", 64)
-    for item in (recipient, amount, send_status):
+    body.add_widget(label("Enter Amount", 36, "H6", "#625BFF"))
+    amount_preview = label("₹0.00", 52, "H4", "#0FA85B")
+    body.add_widget(amount_preview)
+    def preview(*_):
+        try:
+            amount_preview.text = inr(parse_amount(amount.text))
+        except ValueError:
+            amount_preview.text = "₹0.00"
+    amount.bind(text=preview)
+    for item in (amount, recipient, send_status):
         body.add_widget(item)
+    keypad = GridLayout(cols=3, spacing=dp(8), size_hint_y=None)
+    keypad.bind(minimum_height=keypad.setter("height"))
+    def digit(value):
+        if value == "⌫":
+            amount.text = amount.text[:-1]
+        elif value != "." or "." not in amount.text:
+            if len(amount.text) < 10:
+                amount.text += value
+    for value in ("9","8","7","6","5","4","3","2","1",".","0","⌫"):
+        keypad.add_widget(button(value, lambda key=value: digit(key), True))
+    body.add_widget(keypad)
 
     body.add_widget(label("Pay by mobile number, ARTH ID or Scan & Pay. Fictional numbers only.", 72))
     body.add_widget(button("Demo Receiver One • 9000000001", lambda: setattr(recipient, "text", "9000000001"), True))
@@ -81,10 +104,12 @@ def install_payment_screens(manager, make, nav, go, run):
     confirm_status = label("", 84)
     confirm_body.add_widget(summary)
     confirm_body.add_widget(confirm_status)
-    success, success_outer, success_body = make("payment_success", "Payment successful")
+    success, success_outer, success_body = make("payment_success", "Transaction")
     success_copy = label("", 128)
+    success_body.add_widget(success_badge())
     success_body.add_widget(success_copy)
-    success_body.add_widget(button("Return home", lambda: go("home")))
+    success_body.add_widget(button("Execute again", lambda: go("send")))
+    success_body.add_widget(button("Return home", lambda: go("home"), True))
     nav(success_outer)
 
     def store():
@@ -145,7 +170,7 @@ def install_payment_screens(manager, make, nav, go, run):
                 return
             draft.clear()
             draft.update(identifier=data["payment_id"], amount=minor, owner=owner,
-                         key=str(uuid4()), token=client.access, attempted=False)
+                         key=str(uuid4()), token=client.access, attempted=False, recipient_name=data.get("display_name"))
             target = (data["display_name"] + " (" + data["phone"] + ")") if "phone" in data else data["payment_id"]
             summary.text = inr(minor) + "\nTo " + target
             confirm_status.text = "Confirm simulated transfer."
@@ -163,7 +188,8 @@ def install_payment_screens(manager, make, nav, go, run):
             return False
 
     def completed(data, cleared):
-        success_copy.text = inr(data["amount_minor"]) + "\nSimulated transfer completed.\nReference: " + data["id"]
+        name = draft.get("recipient_name")
+        success_copy.text = "You have successfully sent\n" + inr(data["amount_minor"]) + (" to " + name if name else "") + "\nSimulated transfer.\nReference: " + data["id"]
         if not cleared:
             success_copy.text += "\nLocal reference retained; check status again before another payment."
         draft.clear()

@@ -1,5 +1,5 @@
 """Shared native controls; layout refinement independent of missing artwork."""
-from kivy.graphics import Color, RoundedRectangle
+from kivy.graphics import Color, RoundedRectangle, Line, Ellipse
 from kivy.metrics import dp, sp
 from kivy.uix.button import Button
 from kivy.uix.boxlayout import BoxLayout
@@ -9,13 +9,15 @@ from kivymd.uix.label import MDLabel
 from kivymd.uix.textfield import MDTextField
 try:
     from . import theme
+    from .reference_art import gradient
 except ImportError:
     import theme
+    from reference_art import gradient
 
-def label(text, height=48, size="Body1", color=theme.TEXT):
+def label(text, height=48, size="Body1", color=theme.TEXT, align="center"):
     widget = MDLabel(text=text, font_style=size, size_hint_y=None,
                      height=dp(height), theme_text_color="Custom",
-                     text_color=get_color_from_hex(color), halign="center",
+                     text_color=get_color_from_hex(color), halign=align,
                      markup=False)
     def wrap(*_):
         widget.text_size = (max(dp(1), widget.width), None)
@@ -52,6 +54,8 @@ class ArthActionButton(Button):
         with self.canvas.before:
             self.tint = Color(1,1,1,1)
             self.shape = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(theme.BUTTON_RADIUS)])
+            self.outline_tint = Color(0,0,0,0)
+            self.outline = Line(rounded_rectangle=(self.x,self.y,self.width,self.height,dp(theme.BUTTON_RADIUS)), width=1.15)
         self.bind(pos=self.sync, size=self.sync, state=self.sync, disabled=self.sync,
                   texture_size=self.fit)
         self.bind(on_release=lambda *_: callback())
@@ -69,8 +73,38 @@ class ArthActionButton(Button):
             background, foreground = theme.BORDER, theme.SECONDARY_TEXT
         elif self.state == "down":
             background = theme.BORDER if self.flat else theme.PRIMARY
-        self.tint.rgba = get_color_from_hex(background)
+        active_gradient = not self.flat and not self.disabled and self.state != "down"
+        self.shape.texture = gradient("button") if active_gradient else None
+        self.tint.rgba = (1,1,1,1) if active_gradient else get_color_from_hex("#FFFFFF" if self.flat and not self.disabled and self.state != "down" else background)
+        self.outline.rounded_rectangle = (self.x,self.y,max(1,self.width),max(1,self.height),dp(theme.BUTTON_RADIUS))
+        self.outline_tint.rgba = get_color_from_hex(theme.PRIMARY) if self.flat and not self.disabled else (0,0,0,0)
         self.color = get_color_from_hex(foreground)
+
+def title_band(text):
+    box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(76), padding=dp(8))
+    with box.canvas.before:
+        Color(*get_color_from_hex(theme.SECONDARY))
+        shape = RoundedRectangle(pos=box.pos, size=box.size, radius=[dp(0),dp(0),dp(26),dp(26)])
+    def sync(*_):
+        shape.pos, shape.size = box.pos, box.size
+    box.bind(pos=sync, size=sync)
+    box.add_widget(label(text, 54, "H6", theme.WHITE))
+    return box
+
+def success_badge():
+    box = BoxLayout(size_hint_y=None, height=dp(138))
+    with box.canvas.before:
+        Color(*get_color_from_hex(theme.SUCCESS))
+        circle = Ellipse(size=(dp(100),dp(100)))
+        Color(1,1,1,1)
+        check = Line(width=dp(3.5), cap="round", joint="round")
+    def sync(*_):
+        x,y = box.center
+        circle.pos = (x-dp(50),y-dp(50))
+        check.points = [x-dp(23),y,x-dp(6),y-dp(15),x+dp(24),y+dp(20)]
+    box.bind(pos=sync,size=sync)
+    sync()
+    return box
 
 def button(text, callback, flat=False):
     return ArthActionButton(text, callback, flat)
@@ -78,4 +112,4 @@ def button(text, callback, flat=False):
 def field(hint, password=False, numeric=False):
     return MDTextField(hint_text=hint, password=password, multiline=False,
                        input_filter="int" if numeric else None,
-                       size_hint_y=None, height=dp(64), mode="rectangle")
+                       size_hint_y=None, height=dp(64), mode="line", line_color_normal=get_color_from_hex("#B8B9F7"), line_color_focus=get_color_from_hex(theme.PRIMARY))
