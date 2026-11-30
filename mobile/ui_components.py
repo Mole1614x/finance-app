@@ -1,5 +1,5 @@
 """Shared native controls; layout refinement independent of missing artwork."""
-from kivy.graphics import Color, RoundedRectangle, Line, Ellipse
+from kivy.graphics import Color, RoundedRectangle, Line, Ellipse, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.button import Button
 from kivy.uix.label import Label
@@ -56,6 +56,7 @@ class ArthActionButton(Button):
                          font_size=sp(15), **kwargs)
         self.flat = flat
         self.keypad = keypad
+        self.glass = False
         with self.canvas.before:
             self.tint = Color(1,1,1,1)
             self.shape = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(theme.BUTTON_RADIUS)])
@@ -64,7 +65,17 @@ class ArthActionButton(Button):
         self.bind(pos=self.sync, size=self.sync, state=self.sync, disabled=self.sync,
                   texture_size=self.fit)
         self.bind(on_release=lambda *_: callback())
+        self.bind(parent=lambda *_: self.refresh_glass())
         self.sync()
+
+    def refresh_glass(self):
+        node = self.parent
+        while node is not None:
+            if getattr(node, "arth_glass", False):
+                self.glass = True
+                self.sync()
+                return
+            node = node.parent
 
     def fit(self, *_):
         self.height = max(dp(theme.MIN_TOUCH), self.texture_size[1]+dp(16))
@@ -85,7 +96,11 @@ class ArthActionButton(Button):
         self.shape.texture = gradient("button") if active_gradient else None
         self.tint.rgba = (1,1,1,1) if active_gradient else get_color_from_hex(background)
         self.outline.rounded_rectangle = (self.x,self.y,max(1,self.width),max(1,self.height),dp(theme.BUTTON_RADIUS))
-        self.outline_tint.rgba = (0,0,0,0)
+        if self.glass and self.flat and not self.disabled:
+            self.tint.rgba = (1,1,1,.83) if self.state != "down" else (.84,.88,.98,.95)
+            self.outline_tint.rgba = (1,1,1,.95)
+        else:
+            self.outline_tint.rgba = (0,0,0,0)
         self.color = get_color_from_hex(foreground)
 
 def fixed_text(text, size=14, color=theme.INK, bold=False, align="left", **kwargs):
@@ -103,6 +118,47 @@ def surface(widget, fill, radius=20):
         bg.pos, bg.size = widget.pos, widget.size
     widget.bind(pos=sync, size=sync)
     return widget
+
+
+def glass_background(widget):
+    """Soft static gradient beneath native controls; no fake live blur claim."""
+    with widget.canvas.before:
+        Color(1, 1, 1, 1)
+        bg = Rectangle(pos=widget.pos, size=widget.size, texture=gradient("glass"))
+    def sync(*_):
+        bg.pos, bg.size = widget.pos, widget.size
+    widget.bind(pos=sync, size=sync)
+    return widget
+
+
+def glass_surface(widget, radius=24, opacity=.76):
+    """Translucent panel, restrained shadow and a fine specular edge."""
+    r = dp(radius)
+    with widget.canvas.before:
+        Color(.23, .32, .58, .07)
+        shadow = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[r])
+        Color(1, 1, 1, opacity)
+        fill = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[r])
+        Color(1, 1, 1, .95)
+        edge = Line(rounded_rectangle=(widget.x, widget.y, max(1,widget.width), max(1,widget.height), r), width=1.15)
+    def sync(*_):
+        shadow.pos = (widget.x, widget.y-dp(2))
+        shadow.size = widget.size
+        fill.pos, fill.size = widget.pos, widget.size
+        edge.rounded_rectangle = (widget.x, widget.y, max(1,widget.width), max(1,widget.height), r)
+    widget.bind(pos=sync, size=sync)
+    sync()
+    return widget
+
+
+class GlassCard(BoxLayout):
+    def __init__(self, *widgets, **kwargs):
+        super().__init__(orientation="vertical", size_hint_y=None,
+                         padding=dp(14), spacing=dp(8), **kwargs)
+        self.bind(minimum_height=self.setter("height"))
+        glass_surface(self)
+        for widget in widgets:
+            self.add_widget(widget)
 
 
 class ActionRow(ButtonBehavior, BoxLayout):
