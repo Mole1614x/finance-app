@@ -156,3 +156,21 @@ class AuthClient:
                 self.call("/logout")
         finally:
             self.access = self.refresh = self.challenge = None
+
+    def search_transactions(self, query, offset=0):
+        return self.call("/search?offset=" + str(offset), {"query": query},
+                         namespace="/api/v1/transactions")
+
+    def active_sessions(self):
+        return self.call("/sessions", method="GET")
+
+    def revoke_session(self, session_id):
+        from urllib.parse import quote
+        return self.call("/sessions/" + quote(session_id, safe=""), method="DELETE")
+
+    def revoke_all_sessions(self):
+        return self.call("/sessions", method="DELETE")
+
+    def invoice_preview(self, lines, discount_minor, tax_basis_points):
+        return self.call("/invoices/preview", {"lines": lines, "discount_minor": discount_minor,
+                         "tax_basis_points": tax_basis_points}, namespace="/api/v1/merchants")

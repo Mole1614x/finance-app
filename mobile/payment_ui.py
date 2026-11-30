@@ -399,7 +399,9 @@ def install_payment_screens(manager, make, nav, go, run):
         actions.add_widget(open_image)
         popup.open()
 
-    body.add_widget(button("Choose QR image", choose_qr_image, True))
+    # Keep image selection above the camera preview, not below the fold.
+    gallery_button = button("Choose QR image from gallery", choose_qr_image)
+    body.add_widget(gallery_button, index=len(body.children)-1)
     scan.bind(on_pre_leave=lambda *_: scanner.stop())
     body.add_widget(button("Use QR identifier", use_payload))
     body.add_widget(button("Back", lambda: go("home"), True))

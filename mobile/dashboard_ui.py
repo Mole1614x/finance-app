@@ -151,6 +151,22 @@ def install_dashboard(manager: ScreenManager, sign_out):
             grid.add_widget(PaymentTile(title, icon, callback, branded=True))
         return grid
 
+    def shortcut_grid(entries, cols=4):
+        grid = GridLayout(cols=cols, spacing=dp(6), size_hint_y=None)
+        grid.bind(minimum_height=grid.setter("height"))
+        for target, title, icon in entries:
+            tile = PaymentTile(title, icon, lambda target=target: go(target), branded=True)
+            tile.arth_target = target
+            grid.add_widget(tile)
+        return grid
+
+    primary_features = (
+        ("expense_calendar", "Expense\ncalendar", "calendar-month-outline"),
+        ("assistant", "AI assistant", "robot-outline"),
+        ("smart_search", "Smart search", "magnify"),
+        ("feature_hub", "All features", "apps"),
+    )
+
     def update_home(data):
         name = data["display_name"]
         current_name.text = "Hello, " + name
@@ -189,6 +205,8 @@ def install_dashboard(manager: ScreenManager, sign_out):
         ("Pay bills", "receipt", lambda: go("services")),
         ("Recharge", "cellphone", lambda: go("services")),
     )))
+    body.add_widget(section("Explore ARTH"))
+    body.add_widget(shortcut_grid(primary_features))
     body.add_widget(section("Quick pay"))
     people = GridLayout(cols=4, spacing=dp(3), size_hint_y=None)
     people.bind(minimum_height=people.setter("height"))
@@ -229,8 +247,27 @@ def install_dashboard(manager: ScreenManager, sign_out):
     home.bind(on_pre_enter=lambda *_: load())
     home.bind(on_leave=lambda *_: recent.clear_widgets())
 
+    _, hub_outer, hub_body = make("feature_hub", "All features")
+    for title, entries in (
+        ("Payments", (("send", "Send money", "send"), ("receive", "Receive", "qrcode"),
+                       ("scan", "Scan / gallery", "qrcode-scan"), ("services", "Pay bills", "receipt"))),
+        ("Personal finance", (("expense_calendar", "Expense\ncalendar", "calendar-month-outline"),
+                              ("analytics", "Insights &\nbudget", "chart-line"), ("savings", "Savings goal", "wallet-outline"),
+                              ("smart_search", "Smart search", "magnify"), ("assistant", "AI assistant", "robot-outline"),
+                              ("risk_review", "Anomaly\nreview", "shield-search"), ("transactions", "History", "history"))),
+        ("Accounts & business", (("accounts", "Bank accounts", "bank-outline"), ("payment_ids", "Payment IDs", "qrcode"),
+                                 ("invoice_preview", "Invoice\npreview", "file-document-outline"),
+                                 ("active_sessions", "Sessions", "devices"), ("promotions", "Offers", "gift-outline"),
+                                 ("rewards", "Rewards", "star-outline"), ("settings", "Appearance", "cog-outline"))),
+    ):
+        hub_body.add_widget(section(title))
+        hub_body.add_widget(shortcut_grid(entries, cols=3))
+    hub_body.add_widget(label("Split bills and scheduled payments are not yet available as complete modules.", 52, "Caption"))
+    nav(hub_outer)
+
     menu, _, body = make("menu", "ARTH")
     body.add_widget(GlassCard(menu_name, label("Your ARTH account", 32, "Caption", theme.SECONDARY_TEXT)))
+    body.add_widget(GlassCard(ActionRow("All features", "apps", lambda: go("feature_hub"))))
     for name, title in (("home", "Home"), ("payments", "Payments"), ("transactions", "Transactions"),
                         ("accounts", "Bank accounts / My Cards"), ("promotions", "Promotions"),
                         ("savings", "Savings"), ("analytics", "Financial insights"), ("notifications", "Alerts"), ("settings", "Settings"), ("profile", "Profile")):
@@ -278,6 +315,8 @@ def install_dashboard(manager: ScreenManager, sign_out):
     body.add_widget(GlassCard(ActionRow("Personal info", "account-circle-outline", lambda: go("personal_info"))))
     for target, title, icon in (("accounts","Bank accounts","bank-outline"), ("payment_ids","ARTH payment IDs","qrcode"), ("settings","Appearance & security","cog-outline"), ("notifications","Notifications","bell-outline")):
         body.add_widget(GlassCard(ActionRow(title, icon, lambda target=target: go(target))))
+    body.add_widget(GlassCard(ActionRow("Active sessions", "devices", lambda: go("active_sessions"))))
+    body.add_widget(GlassCard(ActionRow("All features", "apps", lambda: go("feature_hub"))))
     body.add_widget(GlassCard(ActionRow("Help & support", "help-circle-outline", lambda: go("help"))))
     body.add_widget(button("Logout", lambda: go("logout_confirm")))
     nav(outer)
@@ -368,6 +407,12 @@ def install_dashboard(manager: ScreenManager, sign_out):
         from analytics_ui import install_analytics_screens
     install_analytics_screens(manager, make, nav, go, run)
 
+    try:
+        from .feature_ui import install_feature_screens
+    except ImportError:
+        from feature_ui import install_feature_screens
+    install_feature_screens(manager, make, nav, go, run, sign_out)
+
     descriptions = {
         "payments": ("Payments", "Select a simulated payment option. No real funds."),
         "notifications": ("Notifications", "No notifications yet."),
@@ -393,6 +438,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
 
             theme.observe(transparency, refresh_transparency)
             body.add_widget(GlassCard(transparency))
+            body.add_widget(GlassCard(ActionRow("Active sessions", "devices", lambda: go("active_sessions"))))
         if name == "payments":
             for target, action in (("scan", "Scan & Pay"), ("send", "Send money"), ("receive", "Receive money"), ("services", "Bills and recharge")):
                 body.add_widget(GlassCard(ActionRow(action, {"scan":"qrcode-scan", "send":"cellphone", "receive":"qrcode", "services":"wallet-outline"}[target], lambda target=target: go(target))))

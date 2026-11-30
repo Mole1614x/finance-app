@@ -17,12 +17,29 @@ def run():
             required = {"splash", "intro_1", "intro_2", "intro_3", "welcome", "signin", "signup", "phone", "otp", "app_pin", "permissions",
                         "home", "menu", "accounts", "send", "receive", "scan",
                         "transactions", "transaction_receipt", "services",
-                        "promotions", "analytics", "savings", "assistant", "payment_pin", "send_amount", "payment_ids", "add_bank", "service_providers", "service_product", "service_details", "service_bill", "service_confirm", "service_processing", "service_success", "service_failed", "personal_info", "rewards"}
+                        "promotions", "analytics", "savings", "assistant", "payment_pin", "send_amount", "payment_ids", "add_bank", "service_providers", "service_product", "service_details", "service_bill", "service_confirm", "service_processing", "service_success", "service_failed", "personal_info", "rewards", "expense_calendar", "feature_hub", "smart_search", "invoice_preview", "active_sessions"}
             assert required <= set(manager.screen_names)
             assert gradient("header").size == (192,192)
             assert gradient("button").size == (192,192)
             home = manager.get_screen("home")
             assert len([w for w in home.walk() if isinstance(w, PaymentTile)]) >= 15
+            targets = {getattr(w, "arth_target", None) for w in home.walk()}
+            assert {"expense_calendar", "assistant", "smart_search", "feature_hub"} <= targets
+            hub_targets = {getattr(w, "arth_target", None) for w in manager.get_screen("feature_hub").walk()}
+            assert {"scan", "invoice_preview", "active_sessions", "expense_calendar", "smart_search"} <= hub_targets
+            assert hub_targets - {None} <= set(manager.screen_names)
+            # Route checks without network or ledger mutation.
+            manager.auth_client.access = "smoke-only"
+            try:
+                next(w for w in home.walk() if getattr(w, "arth_target", None) == "feature_hub").dispatch("on_release")
+                assert manager.current == "feature_hub"
+                next(w for w in manager.current_screen.walk() if getattr(w, "arth_target", None) == "smart_search").dispatch("on_release")
+                assert manager.current == "smart_search"
+            finally:
+                manager.auth_client.access = None
+                manager.current = "splash"
+            assert any(isinstance(w, ArthActionButton) and w.text == "Choose QR image from gallery"
+                       for w in manager.get_screen("scan").walk())
             assert len([w for w in home.walk() if isinstance(w, ActionRow)]) >= 5
             assert gradient("glass").size == (192,192)
             for name in ("send", "receive", "payment_confirm", "transactions", "transaction_receipt",
