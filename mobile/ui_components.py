@@ -49,12 +49,13 @@ def panel():
     return scroll, content
 
 class ArthActionButton(Button):
-    def __init__(self, text, callback, flat=False, **kwargs):
+    def __init__(self, text, callback, flat=False, keypad=False, **kwargs):
         super().__init__(text=text, size_hint_y=None, height=dp(theme.MIN_TOUCH),
                          background_normal="", background_down="", background_disabled_normal="",
                          background_color=(0,0,0,0), halign="center", valign="middle",
                          font_size=sp(15), **kwargs)
         self.flat = flat
+        self.keypad = keypad
         with self.canvas.before:
             self.tint = Color(1,1,1,1)
             self.shape = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(theme.BUTTON_RADIUS)])
@@ -77,6 +78,9 @@ class ArthActionButton(Button):
             background, foreground = theme.BORDER, theme.SECONDARY_TEXT
         elif self.state == "down":
             background = theme.BORDER if self.flat else theme.PRIMARY
+        if self.keypad and not self.disabled:
+            background = theme.SOFT_BLUE if self.state == "down" else theme.WHITE
+            foreground = theme.INK
         active_gradient = not self.flat and not self.disabled and self.state != "down"
         self.shape.texture = gradient("button") if active_gradient else None
         self.tint.rgba = (1,1,1,1) if active_gradient else get_color_from_hex(background)
@@ -173,8 +177,8 @@ def success_badge():
     sync()
     return box
 
-def button(text, callback, flat=False):
-    return ArthActionButton(text, callback, flat)
+def button(text, callback, flat=False, **kwargs):
+    return ArthActionButton(text, callback, flat, **kwargs)
 
 def field(hint, password=False, numeric=False):
     return MDTextField(hint_text=hint, password=password, multiline=False,
