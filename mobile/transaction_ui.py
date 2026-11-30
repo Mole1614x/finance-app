@@ -51,8 +51,7 @@ def install_transaction_screens(manager, make, nav, go, run):
             if offset == 0:
                 items.clear_widgets()
             for row in data["items"]:
-                items.add_widget(label(row_label(row), 58))
-                items.add_widget(button("View receipt", lambda ref=row["id"]: show_detail(ref), True))
+                items.add_widget(button(row_label(row) + "\nView receipt", lambda ref=row["id"]: show_detail(ref), True))
             state["next"] = data["next_offset"]
             more.disabled = state["next"] is None
             if not data["items"] and offset == 0:
