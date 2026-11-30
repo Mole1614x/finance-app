@@ -5,6 +5,7 @@ from kivy.uix.screenmanager import NoTransition
 from mobile.main import ArthApp
 from mobile.ui_components import ArthActionButton, PaymentTile, ActionRow, GlassCard
 from mobile.reference_art import gradient
+from kivymd.uix.textfield import MDTextField
 
 def run():
     app = ArthApp()
@@ -13,7 +14,7 @@ def run():
         try:
             manager = app.root
             manager.transition = NoTransition()
-            required = {"splash", "welcome", "signin", "signup", "phone", "otp",
+            required = {"splash", "intro_1", "intro_2", "intro_3", "welcome", "signin", "signup", "phone", "otp", "app_pin", "permissions",
                         "home", "menu", "accounts", "send", "receive", "scan",
                         "transactions", "transaction_receipt", "services",
                         "promotions", "analytics", "savings", "assistant"}
@@ -40,7 +41,28 @@ def run():
             send = manager.get_screen("send_amount")
             keys = {w.text for w in send.walk() if isinstance(w, ArthActionButton)}
             assert {"0","1","2","3","4","5","6","7","8","9",".","⌫","Review transfer"} <= keys
-            manager.current = "welcome"
+            def tap(text):
+                next(w for w in manager.current_screen.walk()
+                     if isinstance(w, ArthActionButton) and w.text == text).dispatch("on_release")
+            manager.current = "splash"
+            tap("Continue")
+            assert manager.current == "intro_1"
+            tap("Next")
+            assert manager.current == "intro_2"
+            tap("Back")
+            assert manager.current == "intro_1"
+            tap("Next")
+            tap("Next")
+            assert manager.current == "intro_3"
+            tap("Get Started")
+            assert manager.current == "phone"
+            tap("Continue")
+            assert manager.current == "phone"
+            number = next(w for w in manager.current_screen.walk() if isinstance(w, MDTextField))
+            number.text = "9000000000"
+            tap("Continue")
+            assert manager.current == "welcome"
+            assert len([w for w in manager.get_screen("otp").walk() if isinstance(w, MDTextField)]) == 4
             signin = next(w for w in manager.current_screen.walk()
                           if isinstance(w, ArthActionButton) and w.text == "Sign in")
             signin.dispatch("on_release")
