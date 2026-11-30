@@ -97,3 +97,43 @@ def test_authenticated_dashboard(client):
     assert data["sample_balance"] is False
     assert data["payments_enabled"] is False
     assert data["accounts"] == data["recent_transactions"] == []
+
+
+def test_list_and_revoke_owned_sessions(client):
+    initial = session(client)
+    ticket = challenge(client, "/login")
+    code = post(client, "/otp/request", ticket).json()["demo_code"]
+    second = post(client, "/otp/verify", {**ticket, "code": code})
+    assert second.status_code == 200, second.text
+    headers = {"Authorization": "Bearer " + initial["access_token"]}
+    second_headers = {"Authorization": "Bearer " + second.json()["access_token"]}
+    listing = client.get(PREFIX + "/sessions", headers=headers)
+    assert listing.status_code == 200
+    items = listing.json()["items"]
+    assert sorted(item["current"] for item in items) == [False, True]
+    assert all(set(item) == {"id", "expires_at", "current"} for item in items)
+    other = next(item["id"] for item in items if not item["current"])
+    assert client.delete(PREFIX + "/sessions/" + other, headers=headers).status_code == 200
+    assert client.get(PREFIX + "/me", headers=second_headers).status_code == 401
+    assert post(client, "/refresh", {"refresh_token": second.json()["refresh_token"]}).status_code == 401
+    assert client.delete(PREFIX + "/sessions", headers=headers).status_code == 200
+    assert client.get(PREFIX + "/me", headers=headers).status_code == 401
+    assert post(client, "/refresh", {"refresh_token": initial["refresh_token"]}).status_code == 401
+
+
+def test_session_routes_require_authentication_and_hide_foreign_sessions(client):
+    first = session(client)
+    other_credentials = {**CREDS, "email": "other@example.com"}
+    ticket = post(client, "/register", other_credentials).json()
+    challenge_id = {"challenge_id": ticket["challenge_id"]}
+    code = post(client, "/otp/request", challenge_id).json()["demo_code"]
+    other = post(client, "/otp/verify", {**challenge_id, "code": code}).json()
+    first_headers = {"Authorization": "Bearer " + first["access_token"]}
+    other_headers = {"Authorization": "Bearer " + other["access_token"]}
+    other_id = client.get(PREFIX + "/sessions", headers=other_headers).json()["items"][0]["id"]
+    assert client.get(PREFIX + "/sessions").status_code == 401
+    assert client.delete(PREFIX + "/sessions").status_code == 401
+    assert client.delete(PREFIX + "/sessions/" + other_id, headers=first_headers).status_code == 404
+    assert [item["id"] for item in client.get(PREFIX + "/sessions", headers=first_headers).json()["items"]] != [other_id]
+    assert client.delete(PREFIX + "/sessions", headers=first_headers).status_code == 200
+    assert client.get(PREFIX + "/me", headers=other_headers).status_code == 200
