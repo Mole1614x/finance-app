@@ -80,6 +80,7 @@ def install_service_screens(manager, make, nav, go, run):
     success_body.add_widget(button("Done", lambda: go("home")))
 
     _, _, failed_body = make("service_failed", "Payment not confirmed")
+    failed_body.add_widget(success_badge(failed=True))
     failed_body.add_widget(label("Payment not confirmed", 64, "H5", theme.ERROR))
     failed_summary = label("", 96, "H5")
     failed_reason = label("", 100)
