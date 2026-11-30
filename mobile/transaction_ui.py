@@ -6,9 +6,11 @@ from kivy.core.clipboard import Clipboard
 try:
     from .onboarding_ui import label, button
     from .transaction_data import row_label, receipt_text
+    from .ui_components import GlassCard
 except ImportError:
     from onboarding_ui import label, button
     from transaction_data import row_label, receipt_text
+    from ui_components import GlassCard
 
 def install_transaction_screens(manager, make, nav, go, run):
     screen, outer, body = make("transactions", "Transaction history")
@@ -16,7 +18,9 @@ def install_transaction_screens(manager, make, nav, go, run):
     names = {"All": "all", "Opening funds": "opening", "Internal transfers": "internal",
              "Money sent": "sent", "Money received": "received", "Bills / recharge": "service", "Cashback": "reward"}
     selector = Spinner(text="All", values=list(names), size_hint_y=None, height=dp(48))
-    body.add_widget(selector)
+    selector.background_normal = ""
+    selector.background_color = (.24,.34,.67,1)
+    body.add_widget(GlassCard(label("Filter activity", 30, "Subtitle1", align="left"), selector))
     items = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
     items.bind(minimum_height=items.setter("height"))
     body.add_widget(items)
@@ -25,7 +29,7 @@ def install_transaction_screens(manager, make, nav, go, run):
     state = {"next": None}
     detail, detail_outer, detail_body = make("transaction_receipt", "Demo receipt")
     detail_label = label("", 300)
-    detail_body.add_widget(detail_label)
+    detail_body.add_widget(GlassCard(detail_label))
     copied = label("", 40)
     detail_body.add_widget(copied)
     def copy_receipt():
@@ -51,7 +55,7 @@ def install_transaction_screens(manager, make, nav, go, run):
             if offset == 0:
                 items.clear_widgets()
             for row in data["items"]:
-                items.add_widget(button(row_label(row) + "\nView receipt", lambda ref=row["id"]: show_detail(ref), True))
+                items.add_widget(GlassCard(label(row_label(row), 58, "Body2", align="left"), button("View receipt", lambda ref=row["id"]: show_detail(ref), True)))
             state["next"] = data["next_offset"]
             more.disabled = state["next"] is None
             if not data["items"] and offset == 0:
