@@ -15,13 +15,13 @@ try:
     from .dashboard_data import inr, chart_fractions
     from .onboarding_ui import label, panel, button, field
     from .api import APIError
-    from .ui_components import title_band, PaymentTile, ActionRow, fixed_text, surface
+    from .ui_components import title_band, PaymentTile, ActionRow, fixed_text, surface, glass_background, glass_surface, GlassCard
 except ImportError:
     import theme
     from dashboard_data import inr, chart_fractions
     from onboarding_ui import label, panel, button, field
     from api import APIError
-    from ui_components import title_band, PaymentTile, ActionRow, fixed_text, surface
+    from ui_components import title_band, PaymentTile, ActionRow, fixed_text, surface, glass_background, glass_surface, GlassCard
 
 
 class CashflowChart(Widget):
@@ -105,7 +105,14 @@ def install_dashboard(manager: ScreenManager, sign_out):
         screen.add_widget(outer)
         manager.add_widget(screen)
         if title:
-            body.add_widget(title_band(title))
+            outer.arth_glass = True
+            body.arth_glass = True
+            glass_background(outer)
+            # Keep the title in a compact frosted header, above scrolling content.
+            heading = BoxLayout(size_hint_y=None, height=dp(64), padding=[dp(20),dp(4)])
+            glass_surface(heading, radius=18, opacity=.85)
+            heading.add_widget(label(title, 50, "H6", theme.INK, align="left"))
+            outer.add_widget(heading, index=len(outer.children))
         return screen, outer, body
 
     def nav(outer):
@@ -117,6 +124,8 @@ def install_dashboard(manager: ScreenManager, sign_out):
             separator.points = [row.x, row.top, row.right, row.top]
         row.bind(pos=sync, size=sync)
         active = outer.parent.name
+        if active != "home":
+            glass_surface(row, radius=20, opacity=.9)
         groups = {"home": {"home"}, "payments": {"payments", "send", "scan", "receive", "services"},
                   "transactions": {"transactions", "transaction_receipt"},
                   "profile": {"profile", "menu", "settings", "accounts"}}
@@ -212,8 +221,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
     home.bind(on_leave=lambda *_: recent.clear_widgets())
 
     menu, _, body = make("menu", "ARTH")
-    body.add_widget(menu_name)
-    body.add_widget(label("Your ARTH account", 32, "Caption", theme.SECONDARY_TEXT))
+    body.add_widget(GlassCard(menu_name, label("Your ARTH account", 32, "Caption", theme.SECONDARY_TEXT)))
     for name, title in (("home", "Home"), ("payments", "Payments"), ("transactions", "Transactions"),
                         ("accounts", "Bank accounts / My Cards"), ("promotions", "Promotions"),
                         ("savings", "Savings"), ("analytics", "Financial insights"), ("notifications", "Alerts"), ("settings", "Settings"), ("profile", "Profile")):
@@ -221,13 +229,12 @@ def install_dashboard(manager: ScreenManager, sign_out):
     body.add_widget(button("Sign out", sign_out))
 
     profile, outer, body = make("profile", "Profile")
-    body.add_widget(label("Your profile", 88, "H5", theme.PRIMARY))
-    body.add_widget(profile_name)
+    body.add_widget(GlassCard(label("Your profile", 48, "H5", theme.PRIMARY), profile_name))
     body.add_widget(profile_status)
     phone_input = field("Your fictional payment number")
     phone_status = label("", 64)
     body.add_widget(label("Payment number: choose 9000000000 or 9000000003–9000000099. Assigned numbers cannot be changed.", 88))
-    body.add_widget(phone_input)
+    body.add_widget(GlassCard(phone_input))
     body.add_widget(phone_status)
     def phone_loaded(data):
         phone_input.text = data["phone"] or ""
@@ -254,7 +261,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
     body.add_widget(label("Simulated accounts only. No real bank linking.", 72))
     account_summary = label("", 100)
     account_status = label("", 48)
-    body.add_widget(account_summary)
+    body.add_widget(GlassCard(label("Your accounts", 36, "H6", theme.INK, align="left"), account_summary))
     body.add_widget(account_status)
     def show_accounts(data):
         accounts = data["accounts"]
@@ -304,6 +311,6 @@ def install_dashboard(manager: ScreenManager, sign_out):
         body.add_widget(label(copy, 110))
         if name == "payments":
             for target, action in (("scan", "Scan & Pay"), ("send", "Send money"), ("receive", "Receive money"), ("services", "Bills and recharge")):
-                body.add_widget(button(action, lambda target=target: go(target)))
+                body.add_widget(GlassCard(ActionRow(action, {"scan":"qrcode-scan", "send":"cellphone", "receive":"qrcode", "services":"wallet-outline"}[target], lambda target=target: go(target))))
         body.add_widget(button("Back to home", lambda: go("home"), True))
         nav(outer)
