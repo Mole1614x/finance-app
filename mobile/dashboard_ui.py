@@ -132,9 +132,9 @@ def install_dashboard(manager: ScreenManager, sign_out):
         row.bind(pos=sync, size=sync)
         active = outer.parent.name
         surface(row, theme.NAV, 20)
-        groups = {"home": {"home"}, "payments": {"payments", "send", "send_amount", "scan", "receive", "services"},
+        groups = {"home": {"home"}, "payments": {"payments", "send", "send_amount", "receive", "services", "service_providers", "service_product", "service_details", "service_bill"},
                   "transactions": {"transactions", "transaction_receipt"},
-                  "profile": {"profile", "menu", "settings", "accounts"}}
+                  "profile": {"profile", "personal_info", "menu", "settings", "accounts", "payment_ids", "add_bank"}}
         for name, title, icon in (("home", "Home", "home-outline"), ("payments", "Pay", "swap-horizontal"), ("scan", "Scan", "qrcode-scan"),
                                   ("transactions", "History", "history"), ("profile", "Profile", "account-circle-outline")):
             row.add_widget(PaymentTile(title, icon, lambda target=name: go(target),
@@ -237,7 +237,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
         body.add_widget(button(title, lambda target=name: go(target), True))
     body.add_widget(button("Logout", lambda: go("logout_confirm")))
 
-    profile, outer, body = make("profile", "Profile")
+    profile, outer, body = make("personal_info", "Personal info")
     body.add_widget(GlassCard(label("Your profile", 48, "H5", theme.PRIMARY), profile_name))
     body.add_widget(profile_status)
     phone_input = field("Your fictional payment number")
@@ -263,6 +263,19 @@ def install_dashboard(manager: ScreenManager, sign_out):
         run(lambda: manager.auth_client.update_profile(value),
             lambda data: setattr(profile_status, "text", "Profile saved."), profile_status)
     body.add_widget(button("Save profile", save))
+    body.add_widget(button("Back to profile", lambda: go("profile"), True))
+    nav(outer)
+
+    profile_overview, outer, body = make("profile", "Profile")
+    display_name = label("", 48, "H5", align="left")
+    overview_status = label("", 42)
+    body.add_widget(GlassCard(display_name, label("ARTH demo account", 30, "Caption", align="left")))
+    body.add_widget(overview_status)
+    def load_profile():
+        display_name.text = ""
+        run(manager.auth_client.profile, lambda data: setattr(display_name, "text", data["display_name"]), overview_status)
+    profile_overview.bind(on_pre_enter=lambda *_: load_profile())
+    body.add_widget(GlassCard(ActionRow("Personal info", "account-circle-outline", lambda: go("personal_info"))))
     for target, title, icon in (("accounts","Bank accounts","bank-outline"), ("payment_ids","ARTH payment IDs","qrcode"), ("settings","Appearance & security","cog-outline"), ("notifications","Notifications","bell-outline")):
         body.add_widget(GlassCard(ActionRow(title, icon, lambda target=target: go(target))))
     body.add_widget(GlassCard(ActionRow("Help & support", "help-circle-outline", lambda: go("help"))))
@@ -283,7 +296,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
     account_status = label("", 48)
     account_cards = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10))
     account_cards.bind(minimum_height=account_cards.setter("height"))
-    body.add_widget(account_cards)
+    body.add_widget(GlassCard(account_cards))
     body.add_widget(account_status)
     def show_accounts(data):
         accounts = data["accounts"]
@@ -325,7 +338,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
     ids.bind(on_leave=lambda *_: setattr(payment_id, "text", ""))
     ids_body.add_widget(button("Copy ARTH ID", lambda: Clipboard.copy(payment_id.text) if payment_id.text else None, True))
     ids_body.add_widget(button("Show my QR", lambda: go("receive")))
-    ids_body.add_widget(button("Register demo number", lambda: go("profile"), True))
+    ids_body.add_widget(button("Register demo number", lambda: go("personal_info"), True))
     ids_body.add_widget(label("One immutable ARTH ID per account. Additional UPI IDs are not supported.", 72, "Caption"))
     nav(ids_outer)
 
