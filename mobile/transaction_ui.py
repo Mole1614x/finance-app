@@ -62,7 +62,7 @@ def install_transaction_screens(manager, make, nav, go, run):
                 last_date = day
             kind = NAMES.get(row["kind"], "Transaction")
             name = row.get("counterparty_name") or kind
-            items.add_widget(GlassCard(ActionRow(name, "history", lambda ref=row["id"]: show_detail(ref), row_label(row).split("\n")[0] + " · " + time_label(row["created_at"]))))
+            items.add_widget(GlassCard(ActionRow(name, "history", lambda ref=row["id"]: show_detail(ref), row_label(row).split("\n")[0] + "\n" + time_label(row["created_at"]))))
     search.bind(text=redraw)
 
     def load(offset=0):
