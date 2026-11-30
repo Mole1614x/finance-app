@@ -334,7 +334,16 @@ def install_payment_screens(manager, make, nav, go, run):
     manager.stop_demo_camera = scanner.stop
     scanner_frame = GlassCard(label("Scan ARTH QR", 34, "H6"), scanner)
     body.add_widget(scanner_frame)
-    body.add_widget(button("Start camera", scanner.start))
+    def start_optional_camera():
+        if not getattr(manager, "demo_camera_enabled", True):
+            scan_status.text = "Camera disabled during onboarding. Enable optional camera to continue, or paste an ARTH ID."
+            return
+        scanner.start()
+    def enable_optional_camera():
+        manager.demo_camera_enabled = True
+        scan_status.text = "Optional camera enabled. Tap Start camera to request access."
+    body.add_widget(button("Start camera", start_optional_camera))
+    body.add_widget(button("Enable optional camera", enable_optional_camera, True))
     body.add_widget(button("Stop camera", scanner.stop, True))
     scan.bind(on_pre_leave=lambda *_: scanner.stop())
     body.add_widget(button("Use QR identifier", use_payload))
