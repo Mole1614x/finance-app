@@ -158,7 +158,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
                               ("receive", "Receive", "qrcode"), ("accounts", "Bank accounts", "bank-outline")):
         actions.add_widget(PaymentTile(title, icon, lambda target=name: go(target)))
     body.add_widget(actions)
-    card = MDCard(orientation="vertical", size_hint_y=None, height=dp(158),
+    card = MDCard(orientation="vertical", size_hint_y=None, height=dp(166),
                   radius=[dp(22)], padding=dp(14), spacing=dp(4),
                   md_bg_color=get_color_from_hex(theme.SOFT_BLUE), elevation=0)
     card.add_widget(label("Total demo balance", 28, "Body2", theme.SECONDARY_TEXT, align="left"))
@@ -166,7 +166,13 @@ def install_dashboard(manager: ScreenManager, sign_out):
     card.add_widget(button("Check bank accounts", lambda: go("accounts"), True))
     body.add_widget(card)
     body.add_widget(section("People & payments"))
-    body.add_widget(button("Find a person by demo number or ARTH ID", lambda: go("send"), True))
+    people = GridLayout(cols=3, spacing=dp(4), size_hint_y=None)
+    people.bind(minimum_height=people.setter("height"))
+    for phone, title in (("9000000001", "Demo One"), ("9000000002", "Demo Two")):
+        people.add_widget(PaymentTile(title, "account-circle-outline",
+                                     lambda number=phone: manager.open_demo_contact(number)))
+    people.add_widget(PaymentTile("Find person", "account-search-outline", lambda: go("send")))
+    body.add_widget(people)
     body.add_widget(section("Bills & more"))
     services = GridLayout(cols=3, spacing=dp(4), size_hint_y=None)
     services.bind(minimum_height=services.setter("height"))
