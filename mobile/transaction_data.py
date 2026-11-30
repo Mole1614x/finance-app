@@ -12,7 +12,8 @@ def time_label(timestamp):
     return datetime.fromtimestamp(timestamp, timezone.utc).strftime("%d %b %Y, %H:%M UTC")
 
 def row_label(data):
-    return NAMES.get(data["kind"], "Transaction") + " | " + inr(data["amount_minor"]) + "\n" + time_label(data["created_at"])
+    name = data.get("counterparty_name")
+    return NAMES.get(data["kind"], "Transaction") + " | " + inr(data["amount_minor"]) + ("\n" + name if name else "") + "\n" + time_label(data["created_at"])
 
 def receipt_text(data):
     return "\n".join([
@@ -21,6 +22,7 @@ def receipt_text(data):
         inr(data["amount_minor"]),
         "Status: " + data["status"],
         "Date: " + time_label(data["created_at"]),
+        "Counterparty: " + (data.get("counterparty_name") or "Not applicable"),
         "From: " + data["source"],
         "To: " + data["destination"],
         "Ledger reference: " + data["id"],
