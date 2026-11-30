@@ -115,7 +115,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
             # Keep the title in a compact frosted header, above scrolling content.
             heading = BoxLayout(size_hint_y=None, height=dp(58), padding=[dp(16),dp(3)])
             glass_surface(heading, radius=18, opacity=.85)
-            if name not in {"payment_confirm", "payment_pin", "service_confirm", "service_processing", "service_failed"}:
+            if name not in {"payment_confirm", "payment_pin", "payment_processing", "payment_failed", "service_confirm", "service_processing", "service_failed"}:
                 back = button("‹", lambda: go("home"), True)
                 back.size_hint_x = None
                 back.width = dp(48)
@@ -478,7 +478,8 @@ def install_dashboard(manager: ScreenManager, sign_out):
         "transaction_receipt": "Copy receipt", "service_details": "Fetch demo bill",
         "service_bill": "Review payment", "service_confirm": "Pay now",
         "service_success": "Done", "service_failed": "Retry same payment",
-        "personal_info": "Save profile",
+        "personal_info": "Save profile", "send_id_entry": "Verify demo ID",
+        "send_id_review": "Continue to amount", "payment_failed": "Retry same payment",
     }
     for name, caption in primary_actions.items():
         screen = manager.get_screen(name)
