@@ -19,3 +19,8 @@ PADDING = 20
 GAP = 12
 MIN_TOUCH = 48
 MAX_CONTENT = 420
+
+# Clean, payment-first surfaces retain the original ARTH accent colours.
+SOFT_BLUE = "#EAF0FF"
+INK = "#19243A"
+SUBTLE = "#F7F9FD"

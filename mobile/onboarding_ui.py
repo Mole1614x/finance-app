@@ -88,14 +88,14 @@ def install_onboarding(manager):
     splash.add_widget(button("Continue", lambda: go("welcome")))
 
     welcome = make("welcome")
-    welcome.add_widget(Header(470))
+    welcome.add_widget(Header(320))
     welcome.add_widget(button("Sign in", lambda: go("signin")))
     welcome.add_widget(button("Sign up", lambda: go("signup"), True))
     welcome.add_widget(label("Demo only. Do not enter real credentials.", 60))
 
     for name, title in (("signin", "Sign in"), ("signup", "Sign up")):
         body = make(name)
-        body.add_widget(Header(285))
+        body.add_widget(Header(200))
         body.add_widget(label(title, 52, "H5", align="left"))
         body.add_widget(label("Use a fictional @example.com address and demo password", 48))
         email, password = field("Email address"), field("Password", True)

@@ -54,12 +54,21 @@ class QRDisplay(Widget):
                         Rectangle(pos=(x+col*step, y+(n-1-row)*step), size=(step, step))
 
 def install_payment_screens(manager, make, nav, go, run):
-    send, outer, body = make("send", "Transfer")
+    send, outer, body = make("send", "Send money")
     body.add_widget(label("ARTH demo network only. No real funds.", 56))
     recipient = field("To: demo mobile number or ARTH ID")
     amount = field("Enter amount (INR)")
     send_status = label("", 64)
-    body.add_widget(label("Enter Amount", 36, "H6", "#625BFF"))
+    body.add_widget(label("Choose a recipient", 36, "H6", align="left"))
+    body.add_widget(recipient)
+    def open_contact(number):
+        if manager.dashboard_busy or not manager.auth_client.access:
+            return
+        recipient.text = number
+        amount.text = ""
+        go("send")
+    manager.open_demo_contact = open_contact
+    body.add_widget(label("Enter amount", 36, "H6", align="left"))
     amount_preview = label("₹0.00", 52, "H4", "#0FA85B")
     body.add_widget(amount_preview)
     def preview(*_):
@@ -68,7 +77,7 @@ def install_payment_screens(manager, make, nav, go, run):
         except ValueError:
             amount_preview.text = "₹0.00"
     amount.bind(text=preview)
-    for item in (amount, recipient, send_status):
+    for item in (amount, send_status):
         body.add_widget(item)
     keypad = GridLayout(cols=3, spacing=dp(8), size_hint_y=None)
     keypad.bind(minimum_height=keypad.setter("height"))
@@ -78,7 +87,7 @@ def install_payment_screens(manager, make, nav, go, run):
         elif value != "." or "." not in amount.text:
             if len(amount.text) < 10:
                 amount.text += value
-    for value in ("9","8","7","6","5","4","3","2","1",".","0","⌫"):
+    for value in ("1","2","3","4","5","6","7","8","9",".","0","⌫"):
         keypad.add_widget(button(value, lambda key=value: digit(key), True))
     body.add_widget(keypad)
 
@@ -104,11 +113,11 @@ def install_payment_screens(manager, make, nav, go, run):
     confirm_status = label("", 84)
     confirm_body.add_widget(summary)
     confirm_body.add_widget(confirm_status)
-    success, success_outer, success_body = make("payment_success", "Transaction")
+    success, success_outer, success_body = make("payment_success", "Payment successful")
     success_copy = label("", 128)
     success_body.add_widget(success_badge())
     success_body.add_widget(success_copy)
-    success_body.add_widget(button("Execute again", lambda: go("send")))
+    success_body.add_widget(button("Make another payment", lambda: go("send")))
     success_body.add_widget(button("Return home", lambda: go("home"), True))
     nav(success_outer)
 

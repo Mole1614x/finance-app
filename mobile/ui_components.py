@@ -2,6 +2,9 @@
 from kivy.graphics import Color, RoundedRectangle, Line, Ellipse
 from kivy.metrics import dp, sp
 from kivy.uix.button import Button
+from kivy.uix.behaviors import ButtonBehavior
+from kivy.uix.anchorlayout import AnchorLayout
+from kivymd.uix.label import MDIcon
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.scrollview import ScrollView
 from kivy.utils import get_color_from_hex
@@ -67,7 +70,7 @@ class ArthActionButton(Button):
     def sync(self, *_):
         self.shape.pos, self.shape.size = self.pos, self.size
         self.text_size = (max(dp(1), self.width-dp(20)), None)
-        background = theme.SURFACE if self.flat else theme.SECONDARY
+        background = theme.SOFT_BLUE if self.flat else theme.SECONDARY
         foreground = theme.PRIMARY if self.flat else theme.WHITE
         if self.disabled:
             background, foreground = theme.BORDER, theme.SECONDARY_TEXT
@@ -75,20 +78,44 @@ class ArthActionButton(Button):
             background = theme.BORDER if self.flat else theme.PRIMARY
         active_gradient = not self.flat and not self.disabled and self.state != "down"
         self.shape.texture = gradient("button") if active_gradient else None
-        self.tint.rgba = (1,1,1,1) if active_gradient else get_color_from_hex("#FFFFFF" if self.flat and not self.disabled and self.state != "down" else background)
+        self.tint.rgba = (1,1,1,1) if active_gradient else get_color_from_hex(background)
         self.outline.rounded_rectangle = (self.x,self.y,max(1,self.width),max(1,self.height),dp(theme.BUTTON_RADIUS))
-        self.outline_tint.rgba = get_color_from_hex(theme.PRIMARY) if self.flat and not self.disabled else (0,0,0,0)
+        self.outline_tint.rgba = (0,0,0,0)
         self.color = get_color_from_hex(foreground)
 
+class PaymentTile(ButtonBehavior, BoxLayout):
+    """Large, keyboard-independent touch target with a familiar Material icon."""
+    def __init__(self, text, icon, callback, selected=False, compact=False, **kwargs):
+        super().__init__(orientation="vertical", size_hint_y=None,
+                         height=dp(64 if compact else 100), spacing=dp(2),
+                         padding=[dp(2), dp(4), dp(2), dp(4)], **kwargs)
+        anchor = AnchorLayout(size_hint_y=None, height=dp(32 if compact else 52))
+        circle = AnchorLayout(size_hint=(None, None),
+                              size=(dp(46 if compact else 52), dp(30 if compact else 52)))
+        with circle.canvas.before:
+            self.tint = Color(*get_color_from_hex(theme.SOFT_BLUE if selected or not compact else theme.WHITE))
+            shape = RoundedRectangle(pos=circle.pos, size=circle.size, radius=[dp(24)])
+        def sync(*_):
+            shape.pos, shape.size = circle.pos, circle.size
+        circle.bind(pos=sync, size=sync)
+        glyph = MDIcon(icon=icon, theme_text_color="Custom",
+                       text_color=get_color_from_hex(theme.PRIMARY if selected or not compact else theme.SECONDARY_TEXT))
+        circle.add_widget(glyph)
+        anchor.add_widget(circle)
+        self.add_widget(anchor)
+        self.add_widget(label(text, 20 if compact else 32, "Caption",
+                              theme.PRIMARY if selected else theme.INK))
+        self.bind(on_release=lambda *_: callback())
+
 def title_band(text):
-    box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(76), padding=dp(8))
+    box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(62), padding=[dp(12),dp(4)])
     with box.canvas.before:
-        Color(*get_color_from_hex(theme.SECONDARY))
-        shape = RoundedRectangle(pos=box.pos, size=box.size, radius=[dp(0),dp(0),dp(26),dp(26)])
+        Color(*get_color_from_hex(theme.SOFT_BLUE))
+        shape = RoundedRectangle(pos=box.pos, size=box.size, radius=[dp(16)])
     def sync(*_):
         shape.pos, shape.size = box.pos, box.size
     box.bind(pos=sync, size=sync)
-    box.add_widget(label(text, 54, "H6", theme.WHITE))
+    box.add_widget(label(text, 48, "H6", theme.INK, align="left"))
     return box
 
 def success_badge():
