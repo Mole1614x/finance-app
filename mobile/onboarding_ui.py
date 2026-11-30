@@ -22,8 +22,10 @@ except ImportError:  # Buildozer entry point
 
 try:
     from .ui_components import label, panel, button, field
+    from .reference_art import gradient, otp_art
 except ImportError:
     from ui_components import label, panel, button, field
+    from reference_art import gradient, otp_art
 
 
 class Header(BoxLayout):
@@ -31,11 +33,11 @@ class Header(BoxLayout):
         super().__init__(orientation="vertical", size_hint_y=None,
                          height=dp(height), padding=dp(20), **kwargs)
         with self.canvas.before:
-            Color(*get_color_from_hex(theme.PRIMARY))
-            self.bg = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(36)])
+            Color(1,1,1,1)
+            self.bg = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(0)], texture=gradient("header"))
         self.bind(pos=self.sync, size=self.sync)
-        self.add_widget(label("ARTH", 66, "H3", theme.WHITE))
-        self.add_widget(label("Welcome Back", 72, "H5", theme.WHITE))
+        self.add_widget(label("ARTH", 62, "H4", theme.WHITE, align="left"))
+        self.add_widget(label("Welcome\nBack", 80, "H5", theme.WHITE, align="left"))
         self.add_widget(Widget())
 
     def sync(self, *_):
@@ -80,21 +82,21 @@ def install_onboarding(manager):
         return body
 
     splash = make("splash")
-    splash.add_widget(Widget(size_hint_y=None, height=dp(120)))
+    splash.add_widget(Widget(size_hint_y=None, height=dp(250)))
     splash.add_widget(label("ARTH", 80, "H2", theme.PRIMARY))
     splash.add_widget(label("Pay. Manage. Prosper."))
     splash.add_widget(button("Continue", lambda: go("welcome")))
 
     welcome = make("welcome")
-    welcome.add_widget(Header(250))
+    welcome.add_widget(Header(470))
     welcome.add_widget(button("Sign in", lambda: go("signin")))
     welcome.add_widget(button("Sign up", lambda: go("signup"), True))
     welcome.add_widget(label("Demo only. Do not enter real credentials.", 60))
 
     for name, title in (("signin", "Sign in"), ("signup", "Sign up")):
         body = make(name)
-        body.add_widget(Header(160))
-        body.add_widget(label(title, 52, "H4"))
+        body.add_widget(Header(285))
+        body.add_widget(label(title, 52, "H5", align="left"))
         body.add_widget(label("Use a fictional @example.com address and demo password", 48))
         email, password = field("Email address"), field("Password", True)
         body.add_widget(email)
@@ -116,12 +118,13 @@ def install_onboarding(manager):
         manager.get_screen(name).bind(on_leave=lambda *_, p=password: setattr(p, "text", ""))
 
     phone = make("phone")
-    phone.add_widget(Widget(size_hint_y=None, height=dp(48)))
+    phone.add_widget(Widget(size_hint_y=None, height=dp(42)))
+    phone.add_widget(otp_art())
     phone.add_widget(label("OTP Verification", 50, "H5"))
     phone.add_widget(label("Demo verification only. No SMS is sent.", 64))
     number = field("+91 demo number", numeric=True)
     phone.add_widget(number)
-    phone.add_widget(label("Use 9000000000 (fictional demo number)"))
+    phone.add_widget(label("Use 9000000000 for demo OTP only"))
     phone_error = label("", 48)
     phone.add_widget(phone_error)
     def request_code():
@@ -137,7 +140,8 @@ def install_onboarding(manager):
     phone.add_widget(button("Back", lambda: go("welcome"), True))
 
     otp = make("otp")
-    otp.add_widget(Widget(size_hint_y=None, height=dp(48)))
+    otp.add_widget(Widget(size_hint_y=None, height=dp(42)))
+    otp.add_widget(otp_art())
     otp.add_widget(label("OTP Verification", 50, "H5"))
     demo_hint = label("Request a demo code")
     otp.add_widget(demo_hint)
