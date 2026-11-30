@@ -1,4 +1,5 @@
 """Owner-scoped, read-only history of committed demo ledger entries."""
+from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session, aliased
 from backend.app.auth import User, LoginSession, active_session, get_db, fail
 from backend.app.ledger import Account, Journal
 from backend.app.payments import Payment
+from backend.app.transaction_search import parse_transaction_search
 
 router = APIRouter(prefix="/api/v1/transactions", tags=["demo transactions"])
 Kind = Literal["all", "opening", "internal", "sent", "received", "service", "reward"]
@@ -47,7 +49,8 @@ def render(row, owner, db):
         "destination": "demo service clearing" if kind == "service" else target.kind if target.owner_id == owner else "another demo account",
     }
 
-def history(db, owner, kind="all", limit=20, offset=0, since=None, until=None):
+def history(db, owner, kind="all", limit=20, offset=0, since=None, until=None,
+            *, above_minor=None, largest=False):
     query, source, target = visible_query(owner)
     filters = {
         "opening": and_(Payment.id.is_(None), Journal.kind == "opening"),
@@ -57,6 +60,7 @@ def history(db, owner, kind="all", limit=20, offset=0, since=None, until=None):
         "reward": Journal.idempotency_key.startswith("reward:"),
         "sent": Payment.sender_id == owner,
         "received": Payment.recipient_id == owner,
+        "spending": or_(Payment.sender_id == owner, Journal.idempotency_key.startswith("svc:")),
     }
     if kind != "all":
         query = query.where(filters[kind])
@@ -64,6 +68,10 @@ def history(db, owner, kind="all", limit=20, offset=0, since=None, until=None):
         query = query.where(Journal.created_at >= since)
     if until is not None:
         query = query.where(Journal.created_at <= until)
+    if above_minor is not None:
+        query = query.where(Journal.amount_minor > above_minor)
+    if largest:
+        query = query.order_by(Journal.amount_minor.desc())
     rows = db.execute(query.order_by(Journal.created_at.desc(), Journal.id.desc())
                       .offset(offset).limit(limit+1)).all()
     return {"mode": "demo", "items": [render(row, owner, db) for row in rows[:limit]],
@@ -77,6 +85,29 @@ def list_transactions(kind: Kind = "all", limit: int = Query(20, ge=1, le=100),
     if since is not None and until is not None and since > until:
         fail(400, "Invalid date range.")
     return history(db, session.user_id, kind, limit, offset, since, until)
+
+class SearchInput(BaseModel):
+    query: str = Field(min_length=1, max_length=160)
+
+
+@router.post("/search")
+def search_transactions(data: SearchInput, offset: int = Query(0, ge=0, le=100000),
+                        session: LoginSession = Depends(active_session),
+                        db: Session = Depends(get_db)):
+    try:
+        filters = parse_transaction_search(data.query, datetime.now(timezone.utc))
+    except ValueError as exc:
+        fail(422, str(exc))
+    result = history(
+        db, session.user_id, filters.kind, limit=1 if filters.largest else 20,
+        offset=0 if filters.largest else offset,
+        since=filters.since, until=filters.until, above_minor=filters.above_minor,
+        largest=filters.largest,
+    )
+    if filters.largest:
+        result["next_offset"] = None
+    return result
+
 
 class Lookup(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=96)
