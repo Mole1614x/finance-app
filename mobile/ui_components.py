@@ -403,10 +403,11 @@ class DemoPinPad(GlassCard):
         self.entry.text = ""
         self.status.text = ""
 
-class ProcessingRing(BoxLayout):
+class ProcessingRing(AnchorLayout):
     """Reference-style status ring with the live, real demo amount in the center."""
     def __init__(self, amount, **kwargs):
         super().__init__(size_hint_y=None, height=dp(190), **kwargs)
+        amount.size_hint = (1, None)
         self.add_widget(amount)
         with self.canvas.before:
             Color(*get_color_from_hex(theme.BORDER))
