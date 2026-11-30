@@ -2,6 +2,7 @@
 from kivy.graphics import Color, RoundedRectangle, Line, Ellipse
 from kivy.metrics import dp, sp
 from kivy.uix.button import Button
+from kivy.uix.label import Label
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.anchorlayout import AnchorLayout
 from kivymd.uix.label import MDIcon
@@ -83,34 +84,73 @@ class ArthActionButton(Button):
         self.outline_tint.rgba = (0,0,0,0)
         self.color = get_color_from_hex(foreground)
 
+def fixed_text(text, size=14, color=theme.INK, bold=False, align="left", **kwargs):
+    widget = Label(text=text, font_size=sp(size), color=get_color_from_hex(color),
+                   bold=bold, halign=align, valign="middle", **kwargs)
+    widget.bind(size=lambda w, value: setattr(w, "text_size", value))
+    return widget
+
+
+def surface(widget, fill, radius=20):
+    with widget.canvas.before:
+        Color(*get_color_from_hex(fill))
+        bg = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[dp(radius)])
+    def sync(*_):
+        bg.pos, bg.size = widget.pos, widget.size
+    widget.bind(pos=sync, size=sync)
+    return widget
+
+
+class ActionRow(ButtonBehavior, BoxLayout):
+    """Quiet list action with an icon, clear label and optional live subtitle."""
+    def __init__(self, text, icon, callback, subtitle="", pill=False, **kwargs):
+        super().__init__(orientation="horizontal", size_hint_y=None,
+                         height=dp(54 if pill else 60), spacing=dp(12),
+                         padding=[dp(14 if pill else 4), dp(4)], **kwargs)
+        if pill:
+            surface(self, theme.SOFT_BLUE, 28)
+        glyph = MDIcon(icon=icon, theme_text_color="Custom",
+                       text_color=get_color_from_hex(theme.ACTION), size_hint=(None, 1), width=dp(30))
+        self.add_widget(glyph)
+        stack = BoxLayout(orientation="vertical")
+        stack.add_widget(fixed_text(text, 15, theme.INK))
+        self.subtitle = fixed_text(subtitle, 12, theme.SECONDARY_TEXT)
+        if subtitle:
+            stack.add_widget(self.subtitle)
+        self.add_widget(stack)
+        if not pill:
+            self.add_widget(MDIcon(icon="chevron-right", theme_text_color="Custom",
+                text_color=get_color_from_hex(theme.SECONDARY_TEXT), size_hint=(None, 1), width=dp(24)))
+        self.bind(on_release=lambda *_: callback())
+
+
 class PaymentTile(ButtonBehavior, BoxLayout):
     """Large, keyboard-independent touch target with a familiar Material icon."""
-    def __init__(self, text, icon, callback, selected=False, compact=False, **kwargs):
+    def __init__(self, text, icon, callback, selected=False, compact=False, initials=None, avatar_color=None, **kwargs):
         super().__init__(orientation="vertical", size_hint_y=None,
-                         height=dp(64 if compact else 100), spacing=dp(2),
+                         height=dp(64 if compact else 94), spacing=dp(2),
                          padding=[dp(2), dp(4), dp(2), dp(4)], **kwargs)
-        anchor = AnchorLayout(size_hint_y=None, height=dp(32 if compact else 52))
+        anchor = AnchorLayout(size_hint_y=None, height=dp(32 if compact else 54))
         circle = AnchorLayout(size_hint=(None, None),
-                              size=(dp(46 if compact else 52), dp(30 if compact else 52)))
+                              size=(dp(46 if compact else 54), dp(30 if compact else 54)))
         with circle.canvas.before:
-            self.tint = Color(*get_color_from_hex(theme.SOFT_BLUE if selected or not compact else theme.WHITE))
-            shape = RoundedRectangle(pos=circle.pos, size=circle.size, radius=[dp(24)])
+            self.tint = Color(*get_color_from_hex(avatar_color or (theme.SOFT_BLUE if selected or not compact else theme.WHITE)))
+            shape = RoundedRectangle(pos=circle.pos, size=circle.size, radius=[dp(27)])
         def sync(*_):
             shape.pos, shape.size = circle.pos, circle.size
         circle.bind(pos=sync, size=sync)
         glyph = MDIcon(icon=icon, theme_text_color="Custom",
-                       text_color=get_color_from_hex(theme.PRIMARY if selected or not compact else theme.SECONDARY_TEXT))
+                       text_color=get_color_from_hex(theme.ACTION if selected or not compact else theme.SECONDARY_TEXT)) if not initials else fixed_text(initials, 20, theme.WHITE, True, "center")
         circle.add_widget(glyph)
         anchor.add_widget(circle)
         self.add_widget(anchor)
-        self.add_widget(label(text, 20 if compact else 32, "Caption",
-                              theme.PRIMARY if selected else theme.INK))
+        self.add_widget(fixed_text(text, 12, theme.ACTION if selected else theme.INK, align="center"))
         self.bind(on_release=lambda *_: callback())
 
 def title_band(text):
-    box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(62), padding=[dp(12),dp(4)])
+    box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(54), padding=[dp(0),dp(4)])
     with box.canvas.before:
-        Color(*get_color_from_hex(theme.SOFT_BLUE))
+        Color(*get_color_from_hex(theme.WHITE))
         shape = RoundedRectangle(pos=box.pos, size=box.size, radius=[dp(16)])
     def sync(*_):
         shape.pos, shape.size = box.pos, box.size
