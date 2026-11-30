@@ -98,6 +98,9 @@ def summary_for(db, owner, month, *, current=None, include_ml=False):
     categories = defaultdict(int)
     income = spending = opening = cashback = 0
     daily = [0]*days
+    daily_received = [0]*days
+    daily_spent = [0]*days
+    daily_cashback = [0]*days
     expenses = []
     for raw in result:
         row = render(raw, owner, db)
@@ -108,10 +111,13 @@ def summary_for(db, owner, month, *, current=None, include_ml=False):
             opening += change
         elif kind == "reward":
             cashback += change
+            daily_cashback[index] += change
         elif kind == "received":
             income += change
+            daily_received[index] += change
         elif change < 0:
             spending -= change
+            daily_spent[index] -= change
             categories[category_for(row, service_categories) or "Other"] -= change
             expenses.append(row)
     budget = db.get(Budget, (owner, month))
@@ -127,7 +133,11 @@ def summary_for(db, owner, month, *, current=None, include_ml=False):
             "received_minor": income, "spent_minor": spending, "cashback_minor": cashback,
             "opening_funds_minor": opening, "net_change_minor": income+cashback+opening-spending,
             "categories": [{"category": k, "amount_minor": v} for k, v in sorted(categories.items())],
-            "daily_net_minor": daily, "budget_limit_minor": limit,
+            "daily_net_minor": daily,
+            "daily_received_minor": daily_received,
+            "daily_spent_minor": daily_spent,
+            "daily_cashback_minor": daily_cashback,
+            "budget_limit_minor": limit,
             "budget_remaining_minor": limit-spending if limit is not None else None,
             "forecast_spending_minor": forecast, "forecast_method": "linear daily spending extrapolation",
             "anomalies": anomaly_flags(expenses),
