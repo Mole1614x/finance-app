@@ -22,7 +22,12 @@ def install_transaction_screens(manager, make, nav, go, run):
     selector.background_normal = ""
     selector.background_color = (.24,.34,.67,1)
     search = field("Search loaded transactions")
-    body.add_widget(GlassCard(search, selector))
+    body.add_widget(GlassCard(search))
+    filters = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(4))
+    for title, kind in (("All", "All"), ("Sent", "Money sent"), ("Received", "Money received")):
+        filters.add_widget(button(title, lambda kind=kind: apply_filter(kind), True))
+    body.add_widget(filters)
+    body.add_widget(GlassCard(selector))
     items = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
     items.bind(minimum_height=items.setter("height"))
     body.add_widget(items)
@@ -86,6 +91,12 @@ def install_transaction_screens(manager, make, nav, go, run):
             state["next"] = None
             more.disabled = True
         run(lambda: manager.auth_client.transactions(kind, offset), render, status)
+
+    def apply_filter(kind):
+        if manager.dashboard_busy:
+            return
+        selector.text = kind
+        load()
 
     def next_page():
         if state["next"] is not None:
