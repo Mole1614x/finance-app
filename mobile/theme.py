@@ -1,29 +1,59 @@
-"""Core design tokens extracted from the ARTH Figma reference."""
-PRIMARY = "#2926FF"
-SECONDARY = "#344CF5"
+"""ARTH tokens adapted from the supplied Rupio visual reference."""
+PRIMARY = "#4F40E6"
+SECONDARY = "#4338CA"
+PURPLE = "#7C32EC"
 CYAN = "#32EADB"
-PURPLE = "#DA20E8"
-SUCCESS = "#0FA85B"
-TEXT = "#3A3A3A"
-MUTED = "#B9B9B9"
+SUCCESS = "#16A34A"
+ERROR = "#DC2626"
+WARNING = "#F59E0B"
+INFO = "#0284C7"
+TEXT = "#334155"
+INK = "#101828"
+SECONDARY_TEXT = "#64748B"
+MUTED = "#CBD5E1"
 WHITE = "#FFFFFF"
-REFERENCE_SIZE = (375, 812)
-BALANCE_RADIUS = 44
-BUTTON_RADIUS = 24
-
-# Native UX tokens; not claims about unavailable Figma artwork.
-SURFACE = "#F5F7FC"
-BORDER = "#DDE3F2"
-SECONDARY_TEXT = "#525D73"
-PADDING = 20
-GAP = 12
-MIN_TOUCH = 48
-MAX_CONTENT = 420
-
-# Clean, payment-first surfaces retain the original ARTH accent colours.
-SOFT_BLUE = "#EAF0FF"
-INK = "#19243A"
+SURFACE = "#EFF4F8"
+BORDER = "#CBD3F2"
+SOFT_BLUE = "#DCE1FA"
 SUBTLE = "#F7F9FD"
+ACTION = PRIMARY
+NAV = "#3730A3"
+REFERENCE_SIZE = (402, 874)
+BALANCE_RADIUS = 24
+BUTTON_RADIUS = 16
+PADDING = 16
+GAP = 10
+MIN_TOUCH = 48
+MAX_CONTENT = 440
+mode = "light"
 
-# Deeper, calmer accent for everyday interactions; original brand gradient retained.
-ACTION = "#305AC7"
+def set_mode(value):
+    global mode
+    mode = "dark" if value == "dark" else "light"
+
+def dark():
+    return mode == "dark"
+
+def ink(color):
+    if not dark():
+        return color
+    return {TEXT:"#E2E8F0", INK:"#F8FAFC", SECONDARY_TEXT:"#B9C5D8",
+            PRIMARY:"#C4B5FD", SECONDARY:"#C4B5FD", SUCCESS:"#6EE7A0",
+            ERROR:"#FCA5A5", "#19243A":"#F8FAFC", "#0FA85B":"#6EE7A0"}.get(color, color)
+
+def fill(color):
+    if not dark():
+        return color
+    return {WHITE:"#1E293B", SURFACE:"#101827", BORDER:"#44516B",
+            SOFT_BLUE:"#30345B", SUBTLE:"#202B42"}.get(color, color)
+
+def observe(widget, callback):
+    if not hasattr(widget, "_arth_theme_callbacks"):
+        widget._arth_theme_callbacks = []
+    widget._arth_theme_callbacks.append(callback)
+    callback()
+
+def refresh(root):
+    for widget in root.walk():
+        for callback in getattr(widget, "_arth_theme_callbacks", ()):
+            callback()
