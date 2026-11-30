@@ -6,9 +6,11 @@ from kivy.uix.boxlayout import BoxLayout
 try:
     from .onboarding_ui import label, button
     from .dashboard_data import inr
+    from .ui_components import GlassCard
 except ImportError:
     from onboarding_ui import label, button
     from dashboard_data import inr
+    from ui_components import GlassCard
 
 def install_service_screens(manager, make, nav, go, run):
     screen, outer, body = make("services", "Bills and recharge")
@@ -23,7 +25,7 @@ def install_service_screens(manager, make, nav, go, run):
     _, confirm_outer, confirm_body = make("service_confirm", "Confirm demo purchase")
     summary = label("", 140)
     message = label("", 100)
-    confirm_body.add_widget(summary)
+    confirm_body.add_widget(GlassCard(summary))
     confirm_body.add_widget(message)
 
     def prepare(product):
@@ -73,9 +75,11 @@ def install_service_screens(manager, make, nav, go, run):
             text = product["category"] + " | " + inr(product["amount_minor"])
             if product["kind"] == "bill":
                 text += " | " + ("Paid" if product["paid"] else "Due " + product["due_date"])
-            catalog_box.add_widget(label(text, 62))
+            card = GlassCard(label(product["provider"], 34, "H6", align="left"),
+                             label(text, 42, "Body2", align="left"))
             if not product["paid"]:
-                catalog_box.add_widget(button("Review " + product["provider"], lambda p=product: prepare(p), True))
+                card.add_widget(button("Review purchase", lambda p=product: prepare(p), True))
+            catalog_box.add_widget(card)
     def load():
         catalog_box.clear_widgets()
         run(manager.auth_client.service_catalog, show, status)
@@ -96,7 +100,7 @@ def install_service_screens(manager, make, nav, go, run):
     def show_orders(data):
         orders_box.clear_widgets()
         for item in data["items"]:
-            orders_box.add_widget(label(item["provider"] + "\n" + inr(item["amount_minor"]) + " | Completed\nCashback " + inr(item["cashback_minor"]), 90))
+            orders_box.add_widget(GlassCard(label(item["provider"] + "\n" + inr(item["amount_minor"]) + " | Completed\nCashback " + inr(item["cashback_minor"]), 90, align="left")))
         if not data["items"]:
             order_status.text = "No demo purchases yet."
     def load_orders():
@@ -112,8 +116,8 @@ def install_service_screens(manager, make, nav, go, run):
     earned = label("", 80, "H5")
     offer = label("", 100)
     reward_status = label("", 60)
-    for widget in (earned, offer, reward_status):
-        body.add_widget(widget)
+    body.add_widget(GlassCard(earned, offer))
+    body.add_widget(reward_status)
     def show_rewards(data):
         earned.text = "Lifetime demo cashback: " + inr(data["earned_minor"])
         offer.text = data["offer"] + "\nCredited to checking; no separate redeemable balance."

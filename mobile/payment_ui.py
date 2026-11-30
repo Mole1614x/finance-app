@@ -15,14 +15,14 @@ try:
     from .payment_data import parse_amount, parse_identifier, parse_recipient
     from .pending_payment import PendingStore
     from .camera_ui import DemoScanner
-    from .ui_components import success_badge
+    from .ui_components import success_badge, ActionRow, GlassCard
 except ImportError:
     from onboarding_ui import label, button, field
     from dashboard_data import inr
     from payment_data import parse_amount, parse_identifier, parse_recipient
     from pending_payment import PendingStore
     from camera_ui import DemoScanner
-    from ui_components import success_badge
+    from ui_components import success_badge, ActionRow, GlassCard
 
 class QRDisplay(Widget):
     def __init__(self, **kwargs):
@@ -55,12 +55,12 @@ class QRDisplay(Widget):
 
 def install_payment_screens(manager, make, nav, go, run):
     send, outer, body = make("send", "Send money")
-    body.add_widget(label("ARTH demo network only. No real funds.", 56))
+    body.add_widget(label("Demo payment • no real funds", 24, "Caption"))
     recipient = field("To: demo mobile number or ARTH ID")
     amount = field("Enter amount (INR)")
-    send_status = label("", 64)
+    send_status = label("", 36)
     body.add_widget(label("Choose a recipient", 36, "H6", align="left"))
-    body.add_widget(recipient)
+    body.add_widget(GlassCard(recipient))
     def open_contact(number):
         if manager.dashboard_busy or not manager.auth_client.access:
             return
@@ -69,16 +69,16 @@ def install_payment_screens(manager, make, nav, go, run):
         go("send")
     manager.open_demo_contact = open_contact
     body.add_widget(label("Enter amount", 36, "H6", align="left"))
-    amount_preview = label("₹0.00", 52, "H4", "#0FA85B")
-    body.add_widget(amount_preview)
+    amount_preview = label("₹0.00", 68, "H3", "#19243A")
+    amount_card = GlassCard(amount_preview, amount)
+    body.add_widget(amount_card)
     def preview(*_):
         try:
             amount_preview.text = inr(parse_amount(amount.text))
         except ValueError:
             amount_preview.text = "₹0.00"
     amount.bind(text=preview)
-    for item in (amount, send_status):
-        body.add_widget(item)
+    body.add_widget(send_status)
     keypad = GridLayout(cols=3, spacing=dp(8), size_hint_y=None)
     keypad.bind(minimum_height=keypad.setter("height"))
     def digit(value):
@@ -88,12 +88,13 @@ def install_payment_screens(manager, make, nav, go, run):
             if len(amount.text) < 10:
                 amount.text += value
     for value in ("1","2","3","4","5","6","7","8","9",".","0","⌫"):
-        keypad.add_widget(button(value, lambda key=value: digit(key), True))
-    body.add_widget(keypad)
+        keypad.add_widget(button(value, lambda key=value: digit(key), True, keypad=True))
+    body.add_widget(GlassCard(keypad))
 
-    body.add_widget(label("Pay by mobile number, ARTH ID or Scan & Pay. Fictional numbers only.", 72))
-    body.add_widget(button("Demo Receiver One • 9000000001", lambda: setattr(recipient, "text", "9000000001"), True))
-    body.add_widget(button("Demo Receiver Two • 9000000002", lambda: setattr(recipient, "text", "9000000002"), True))
+    body.add_widget(button("Review transfer", lambda: prepare()))
+    body.add_widget(label("Choose a demo contact", 36, "Subtitle1", align="left"))
+    body.add_widget(ActionRow("Demo Receiver One", "account-circle-outline", lambda: setattr(recipient, "text", "9000000001"), "9000000001"))
+    body.add_widget(ActionRow("Demo Receiver Two", "account-circle-outline", lambda: setattr(recipient, "text", "9000000002"), "9000000002"))
     contact_list = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(4))
     contact_list.bind(minimum_height=contact_list.setter("height"))
     body.add_widget(contact_list)
@@ -111,12 +112,11 @@ def install_payment_screens(manager, make, nav, go, run):
     confirmation, confirm_outer, confirm_body = make("payment_confirm", "Confirm payment")
     summary = label("", 112)
     confirm_status = label("", 84)
-    confirm_body.add_widget(summary)
+    confirm_body.add_widget(GlassCard(label("Transfer details", 34, "Subtitle1", align="left"), summary))
     confirm_body.add_widget(confirm_status)
     success, success_outer, success_body = make("payment_success", "Payment successful")
     success_copy = label("", 128)
-    success_body.add_widget(success_badge())
-    success_body.add_widget(success_copy)
+    success_body.add_widget(GlassCard(success_badge(), success_copy))
     success_body.add_widget(button("Make another payment", lambda: go("send")))
     success_body.add_widget(button("Return home", lambda: go("home"), True))
     nav(success_outer)
@@ -260,7 +260,6 @@ def install_payment_screens(manager, make, nav, go, run):
     send.bind(on_pre_enter=lambda *_: restore())
     send.bind(on_leave=lambda *_: contact_list.clear_widgets())
     body.add_widget(button("Recover pending payment", restore, True))
-    body.add_widget(button("Review transfer", prepare))
     body.add_widget(button("Back", lambda: go("home"), True))
     nav(outer)
     confirm_body.add_widget(button("Confirm / retry same payment", execute))
@@ -273,8 +272,7 @@ def install_payment_screens(manager, make, nav, go, run):
     qr = QRDisplay()
     identifier = label("", 90)
     receive_status = label("", 60)
-    body.add_widget(qr)
-    body.add_widget(identifier)
+    body.add_widget(GlassCard(label("Your ARTH demo QR", 38, "H6"), qr, identifier))
     body.add_widget(receive_status)
     def show(data):
         qr.show(data["qr_matrix"])
@@ -298,7 +296,7 @@ def install_payment_screens(manager, make, nav, go, run):
     body.add_widget(label("Scan an ARTH demo QR locally or paste its decoded text. Camera access is optional.", 100))
     payload = field("Decoded QR text")
     scan_status = label("", 60)
-    body.add_widget(payload)
+    body.add_widget(GlassCard(payload))
     body.add_widget(scan_status)
     def use_payload():
         try:
@@ -312,7 +310,7 @@ def install_payment_screens(manager, make, nav, go, run):
         scan_status.text = "ARTH identifier detected. Choose Use QR identifier to continue."
     scanner = DemoScanner(scanned, lambda message: setattr(scan_status, "text", message))
     manager.stop_demo_camera = scanner.stop
-    body.add_widget(scanner)
+    body.add_widget(GlassCard(scanner))
     body.add_widget(button("Start camera", scanner.start))
     body.add_widget(button("Stop camera", scanner.stop, True))
     scan.bind(on_pre_leave=lambda *_: scanner.stop())

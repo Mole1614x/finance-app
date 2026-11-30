@@ -1,7 +1,8 @@
 """Shared native controls; layout refinement independent of missing artwork."""
-from kivy.graphics import Color, RoundedRectangle, Line, Ellipse
+from kivy.graphics import Color, RoundedRectangle, Line, Ellipse, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.button import Button
+from kivy.uix.label import Label
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.anchorlayout import AnchorLayout
 from kivymd.uix.label import MDIcon
@@ -48,12 +49,14 @@ def panel():
     return scroll, content
 
 class ArthActionButton(Button):
-    def __init__(self, text, callback, flat=False, **kwargs):
+    def __init__(self, text, callback, flat=False, keypad=False, **kwargs):
         super().__init__(text=text, size_hint_y=None, height=dp(theme.MIN_TOUCH),
                          background_normal="", background_down="", background_disabled_normal="",
                          background_color=(0,0,0,0), halign="center", valign="middle",
                          font_size=sp(15), **kwargs)
         self.flat = flat
+        self.keypad = keypad
+        self.glass = False
         with self.canvas.before:
             self.tint = Color(1,1,1,1)
             self.shape = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(theme.BUTTON_RADIUS)])
@@ -62,7 +65,17 @@ class ArthActionButton(Button):
         self.bind(pos=self.sync, size=self.sync, state=self.sync, disabled=self.sync,
                   texture_size=self.fit)
         self.bind(on_release=lambda *_: callback())
+        self.bind(parent=lambda *_: self.refresh_glass())
         self.sync()
+
+    def refresh_glass(self):
+        node = self.parent
+        while node is not None:
+            if getattr(node, "arth_glass", False):
+                self.glass = True
+                self.sync()
+                return
+            node = node.parent
 
     def fit(self, *_):
         self.height = max(dp(theme.MIN_TOUCH), self.texture_size[1]+dp(16))
@@ -76,41 +89,135 @@ class ArthActionButton(Button):
             background, foreground = theme.BORDER, theme.SECONDARY_TEXT
         elif self.state == "down":
             background = theme.BORDER if self.flat else theme.PRIMARY
+        if self.keypad and not self.disabled:
+            background = theme.SOFT_BLUE if self.state == "down" else theme.WHITE
+            foreground = theme.INK
         active_gradient = not self.flat and not self.disabled and self.state != "down"
         self.shape.texture = gradient("button") if active_gradient else None
         self.tint.rgba = (1,1,1,1) if active_gradient else get_color_from_hex(background)
         self.outline.rounded_rectangle = (self.x,self.y,max(1,self.width),max(1,self.height),dp(theme.BUTTON_RADIUS))
-        self.outline_tint.rgba = (0,0,0,0)
+        if self.glass and self.flat and not self.disabled:
+            self.tint.rgba = (1,1,1,.83) if self.state != "down" else (.84,.88,.98,.95)
+            self.outline_tint.rgba = (1,1,1,.95)
+        else:
+            self.outline_tint.rgba = (0,0,0,0)
         self.color = get_color_from_hex(foreground)
+
+def fixed_text(text, size=14, color=theme.INK, bold=False, align="left", **kwargs):
+    widget = Label(text=text, font_size=sp(size), color=get_color_from_hex(color),
+                   bold=bold, halign=align, valign="middle", **kwargs)
+    widget.bind(size=lambda w, value: setattr(w, "text_size", value))
+    return widget
+
+
+def surface(widget, fill, radius=20):
+    with widget.canvas.before:
+        Color(*get_color_from_hex(fill))
+        bg = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[dp(radius)])
+    def sync(*_):
+        bg.pos, bg.size = widget.pos, widget.size
+    widget.bind(pos=sync, size=sync)
+    return widget
+
+
+def glass_background(widget):
+    """Soft static gradient beneath native controls; no fake live blur claim."""
+    with widget.canvas.before:
+        Color(1, 1, 1, 1)
+        bg = Rectangle(pos=widget.pos, size=widget.size, texture=gradient("glass"))
+    def sync(*_):
+        bg.pos, bg.size = widget.pos, widget.size
+    widget.bind(pos=sync, size=sync)
+    return widget
+
+
+def glass_surface(widget, radius=24, opacity=.76):
+    """Translucent panel, restrained shadow and a fine specular edge."""
+    r = dp(radius)
+    with widget.canvas.before:
+        Color(.23, .32, .58, .07)
+        shadow = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[r])
+        Color(1, 1, 1, opacity)
+        fill = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[r])
+        Color(1, 1, 1, .95)
+        edge = Line(rounded_rectangle=(widget.x, widget.y, max(1,widget.width), max(1,widget.height), r), width=1.15)
+    def sync(*_):
+        shadow.pos = (widget.x, widget.y-dp(2))
+        shadow.size = widget.size
+        fill.pos, fill.size = widget.pos, widget.size
+        edge.rounded_rectangle = (widget.x, widget.y, max(1,widget.width), max(1,widget.height), r)
+    widget.bind(pos=sync, size=sync)
+    sync()
+    return widget
+
+
+class GlassCard(BoxLayout):
+    def __init__(self, *widgets, **kwargs):
+        super().__init__(orientation="vertical", size_hint_y=None,
+                         padding=dp(14), spacing=dp(8), **kwargs)
+        self.arth_glass = True
+        self.bind(minimum_height=self.setter("height"))
+        glass_surface(self)
+        for widget in widgets:
+            self.add_widget(widget)
+
+    def add_widget(self, widget, *args, **kwargs):
+        super().add_widget(widget, *args, **kwargs)
+        for child in widget.walk(restrict=True):
+            if isinstance(child, ArthActionButton):
+                child.refresh_glass()
+
+
+class ActionRow(ButtonBehavior, BoxLayout):
+    """Quiet list action with an icon, clear label and optional live subtitle."""
+    def __init__(self, text, icon, callback, subtitle="", pill=False, **kwargs):
+        super().__init__(orientation="horizontal", size_hint_y=None,
+                         height=dp(54 if pill else 60), spacing=dp(12),
+                         padding=[dp(14 if pill else 4), dp(4)], **kwargs)
+        if pill:
+            surface(self, theme.SOFT_BLUE, 28)
+        glyph = MDIcon(icon=icon, theme_text_color="Custom",
+                       text_color=get_color_from_hex(theme.ACTION), size_hint=(None, 1), width=dp(30))
+        self.add_widget(glyph)
+        stack = BoxLayout(orientation="vertical")
+        stack.add_widget(fixed_text(text, 15, theme.INK))
+        self.subtitle = fixed_text(subtitle, 12, theme.SECONDARY_TEXT)
+        if subtitle:
+            stack.add_widget(self.subtitle)
+        self.add_widget(stack)
+        if not pill:
+            self.add_widget(MDIcon(icon="chevron-right", theme_text_color="Custom",
+                text_color=get_color_from_hex(theme.SECONDARY_TEXT), size_hint=(None, 1), width=dp(24)))
+        self.bind(on_release=lambda *_: callback())
+
 
 class PaymentTile(ButtonBehavior, BoxLayout):
     """Large, keyboard-independent touch target with a familiar Material icon."""
-    def __init__(self, text, icon, callback, selected=False, compact=False, **kwargs):
+    def __init__(self, text, icon, callback, selected=False, compact=False, initials=None, avatar_color=None, **kwargs):
         super().__init__(orientation="vertical", size_hint_y=None,
-                         height=dp(64 if compact else 100), spacing=dp(2),
+                         height=dp(64 if compact else 94), spacing=dp(2),
                          padding=[dp(2), dp(4), dp(2), dp(4)], **kwargs)
-        anchor = AnchorLayout(size_hint_y=None, height=dp(32 if compact else 52))
+        anchor = AnchorLayout(size_hint_y=None, height=dp(32 if compact else 54))
         circle = AnchorLayout(size_hint=(None, None),
-                              size=(dp(46 if compact else 52), dp(30 if compact else 52)))
+                              size=(dp(46 if compact else 54), dp(30 if compact else 54)))
         with circle.canvas.before:
-            self.tint = Color(*get_color_from_hex(theme.SOFT_BLUE if selected or not compact else theme.WHITE))
-            shape = RoundedRectangle(pos=circle.pos, size=circle.size, radius=[dp(24)])
+            self.tint = Color(*get_color_from_hex(avatar_color or (theme.SOFT_BLUE if selected or not compact else theme.WHITE)))
+            shape = RoundedRectangle(pos=circle.pos, size=circle.size, radius=[dp(27)])
         def sync(*_):
             shape.pos, shape.size = circle.pos, circle.size
         circle.bind(pos=sync, size=sync)
         glyph = MDIcon(icon=icon, theme_text_color="Custom",
-                       text_color=get_color_from_hex(theme.PRIMARY if selected or not compact else theme.SECONDARY_TEXT))
+                       text_color=get_color_from_hex(theme.ACTION if selected or not compact else theme.SECONDARY_TEXT)) if not initials else fixed_text(initials, 20, theme.WHITE, True, "center")
         circle.add_widget(glyph)
         anchor.add_widget(circle)
         self.add_widget(anchor)
-        self.add_widget(label(text, 20 if compact else 32, "Caption",
-                              theme.PRIMARY if selected else theme.INK))
+        self.add_widget(fixed_text(text, 12, theme.ACTION if selected else theme.INK, align="center"))
         self.bind(on_release=lambda *_: callback())
 
 def title_band(text):
-    box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(62), padding=[dp(12),dp(4)])
+    box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(54), padding=[dp(0),dp(4)])
     with box.canvas.before:
-        Color(*get_color_from_hex(theme.SOFT_BLUE))
+        Color(*get_color_from_hex(theme.WHITE))
         shape = RoundedRectangle(pos=box.pos, size=box.size, radius=[dp(16)])
     def sync(*_):
         shape.pos, shape.size = box.pos, box.size
@@ -133,8 +240,8 @@ def success_badge():
     sync()
     return box
 
-def button(text, callback, flat=False):
-    return ArthActionButton(text, callback, flat)
+def button(text, callback, flat=False, **kwargs):
+    return ArthActionButton(text, callback, flat, **kwargs)
 
 def field(hint, password=False, numeric=False):
     return MDTextField(hint_text=hint, password=password, multiline=False,

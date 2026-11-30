@@ -15,13 +15,13 @@ try:
     from .dashboard_data import inr, chart_fractions
     from .onboarding_ui import label, panel, button, field
     from .api import APIError
-    from .ui_components import title_band, PaymentTile
+    from .ui_components import title_band, PaymentTile, ActionRow, fixed_text, surface, glass_background, glass_surface, GlassCard
 except ImportError:
     import theme
     from dashboard_data import inr, chart_fractions
     from onboarding_ui import label, panel, button, field
     from api import APIError
-    from ui_components import title_band, PaymentTile
+    from ui_components import title_band, PaymentTile, ActionRow, fixed_text, surface, glass_background, glass_surface, GlassCard
 
 
 class CashflowChart(Widget):
@@ -58,7 +58,6 @@ def install_dashboard(manager: ScreenManager, sign_out):
     manager.dashboard_busy = False
     current_name = label("Welcome to ARTH", 30, "Subtitle1", theme.SECONDARY_TEXT, align="left")
     menu_name = label("Demo user", 56, "H5")
-    balance = label("Loading balance...", 48, "H5", theme.INK, align="left")
     status = label("", 48)
     chart = CashflowChart()
     profile_name = field("Display name")
@@ -106,7 +105,14 @@ def install_dashboard(manager: ScreenManager, sign_out):
         screen.add_widget(outer)
         manager.add_widget(screen)
         if title:
-            body.add_widget(title_band(title))
+            outer.arth_glass = True
+            body.arth_glass = True
+            glass_background(outer)
+            # Keep the title in a compact frosted header, above scrolling content.
+            heading = BoxLayout(size_hint_y=None, height=dp(64), padding=[dp(20),dp(4)])
+            glass_surface(heading, radius=18, opacity=.85)
+            heading.add_widget(label(title, 50, "H6", theme.INK, align="left"))
+            outer.add_widget(heading, index=len(outer.children))
         return screen, outer, body
 
     def nav(outer):
@@ -118,6 +124,8 @@ def install_dashboard(manager: ScreenManager, sign_out):
             separator.points = [row.x, row.top, row.right, row.top]
         row.bind(pos=sync, size=sync)
         active = outer.parent.name
+        if active != "home":
+            glass_surface(row, radius=20, opacity=.9)
         groups = {"home": {"home"}, "payments": {"payments", "send", "scan", "receive", "services"},
                   "transactions": {"transactions", "transaction_receipt"},
                   "profile": {"profile", "menu", "settings", "accounts"}}
@@ -128,72 +136,84 @@ def install_dashboard(manager: ScreenManager, sign_out):
         outer.add_widget(row)
 
     def section(text):
-        return label(text, 34, "H6", theme.INK, align="left")
+        return fixed_text(text, 19, theme.INK, True, size_hint_y=None, height=dp(32))
+
+    def tiles(entries):
+        grid = GridLayout(cols=4, spacing=dp(3), size_hint_y=None)
+        grid.bind(minimum_height=grid.setter("height"))
+        for title, icon, callback in entries:
+            grid.add_widget(PaymentTile(title, icon, callback))
+        return grid
 
     def update_home(data):
         name = data["display_name"]
         current_name.text = "Hello, " + name
         menu_name.text = name
-        balance.text = inr(data["balance_minor"])
+        avatar.text = (name.strip()[:1] or "A").upper()
+        balance_row.subtitle.text = inr(data["balance_minor"]) + " • simulated"
         chart.update_values(data["cashflow_minor"])
         recent.clear_widgets()
         for item in data["recent_transactions"][:3]:
-            recent.add_widget(label(row_label(item), 68, "Body2", theme.INK, align="left"))
+            recent.add_widget(label(row_label(item), 58, "Body2", theme.INK, align="left"))
         if not data["recent_transactions"]:
-            recent.add_widget(label("No recent transactions.", 44, "Body2", theme.SECONDARY_TEXT, align="left"))
+            recent.add_widget(label("No recent transactions yet.", 40, "Body2", theme.SECONDARY_TEXT, align="left"))
 
     home, outer, body = make("home")
-    top = BoxLayout(size_hint_y=None, height=dp(56), spacing=dp(8))
-    top.add_widget(label("ARTH", 52, "H4", theme.PRIMARY, align="left"))
-    menu_button = button("Menu", lambda: go("menu"), True)
-    menu_button.size_hint_x = .35
-    top.add_widget(menu_button)
-    body.add_widget(top)
+    body.spacing = dp(8)
+    header = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(146),
+                       spacing=dp(4), padding=[dp(12),dp(8)])
+    surface(header, theme.SUBTLE, 24)
+    top = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+    top.add_widget(fixed_text("ARTH", 27, theme.PRIMARY, True))
+    avatar = button("A", lambda: go("profile"), True)
+    avatar.size_hint_x = None
+    avatar.width = dp(48)
+    top.add_widget(avatar)
+    header.add_widget(top)
+    header.add_widget(ActionRow("Pay anyone by demo number or ID", "magnify", lambda: go("send"), pill=True))
+    header.add_widget(fixed_text("Demo mode · no real money", 11, theme.SECONDARY_TEXT))
+    body.add_widget(header)
     body.add_widget(current_name)
-    body.add_widget(label("DEMO MODE • No real money", 24, "Caption", theme.SECONDARY_TEXT, align="left"))
-    body.add_widget(section("Make a payment"))
-    actions = GridLayout(cols=4, spacing=dp(4), size_hint_y=None)
-    actions.bind(minimum_height=actions.setter("height"))
-    for name, title, icon in (("scan", "Scan & Pay", "qrcode-scan"), ("send", "Pay contact", "account-arrow-right-outline"),
-                              ("receive", "Receive", "qrcode"), ("accounts", "Bank accounts", "bank-outline")):
-        actions.add_widget(PaymentTile(title, icon, lambda target=name: go(target)))
-    body.add_widget(actions)
-    card = MDCard(orientation="vertical", size_hint_y=None, height=dp(166),
-                  radius=[dp(22)], padding=dp(14), spacing=dp(4),
-                  md_bg_color=get_color_from_hex(theme.SOFT_BLUE), elevation=0)
-    card.add_widget(label("Total demo balance", 28, "Body2", theme.SECONDARY_TEXT, align="left"))
-    card.add_widget(balance)
-    card.add_widget(button("Check bank accounts", lambda: go("accounts"), True))
-    body.add_widget(card)
-    body.add_widget(section("People & payments"))
-    people = GridLayout(cols=3, spacing=dp(4), size_hint_y=None)
+    body.add_widget(section("Pay & transfer"))
+    body.add_widget(tiles((
+        ("Scan any\nARTH QR", "qrcode-scan", lambda: go("scan")),
+        ("Pay phone\nnumber", "cellphone", lambda: go("send")),
+        ("Pay ARTH\nID", "at", lambda: go("send")),
+        ("Receive\nmoney", "qrcode", lambda: go("receive")),
+    )))
+    body.add_widget(section("People"))
+    people = GridLayout(cols=4, spacing=dp(3), size_hint_y=None)
     people.bind(minimum_height=people.setter("height"))
-    for phone, title in (("9000000001", "Demo One"), ("9000000002", "Demo Two")):
-        people.add_widget(PaymentTile(title, "account-circle-outline",
-                                     lambda number=phone: manager.open_demo_contact(number)))
-    people.add_widget(PaymentTile("Find person", "account-search-outline", lambda: go("send")))
+    for phone, title, initials, color in (("9000000001", "Demo One", "D1", "#5376AE"),
+                                         ("9000000002", "Demo Two", "D2", "#8460B2")):
+        people.add_widget(PaymentTile(title, "account", lambda number=phone: manager.open_demo_contact(number),
+                                      initials=initials, avatar_color=color))
+    people.add_widget(PaymentTile("New person", "account-plus-outline", lambda: go("send")))
     body.add_widget(people)
-    body.add_widget(section("Bills & more"))
-    services = GridLayout(cols=3, spacing=dp(4), size_hint_y=None)
-    services.bind(minimum_height=services.setter("height"))
-    for name, title, icon in (("services", "Bills & recharge", "cellphone"),
-                              ("promotions", "Rewards", "gift-outline"),
-                              ("analytics", "Insights", "chart-line")):
-        services.add_widget(PaymentTile(title, icon, lambda target=name: go(target)))
-    body.add_widget(services)
+    body.add_widget(section("Bills, recharges & more"))
+    body.add_widget(tiles((
+        ("Bills &\nrecharge", "cellphone", lambda: go("services")),
+        ("Rewards", "gift-outline", lambda: go("promotions")),
+        ("Savings", "wallet-outline", lambda: go("savings")),
+        ("Insights", "chart-line", lambda: go("analytics")),
+    )))
+    body.add_widget(section("Manage your money"))
+    balance_row = ActionRow("Check demo balance", "bank-outline", lambda: go("accounts"), "Loading…")
+    body.add_widget(balance_row)
+    body.add_widget(ActionRow("See transaction history", "history", lambda: go("transactions")))
+    body.add_widget(ActionRow("Account & settings", "cog-outline", lambda: go("menu")))
     body.add_widget(section("Recent activity"))
     recent = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(4))
     recent.bind(minimum_height=recent.setter("height"))
     body.add_widget(recent)
-    body.add_widget(button("View all transactions", lambda: go("transactions"), True))
     body.add_widget(section("Monthly cashflow"))
     body.add_widget(chart)
     body.add_widget(label("Current month net demo cashflow (UTC)", 28, "Caption", theme.SECONDARY_TEXT))
     body.add_widget(status)
-    body.add_widget(button("Refresh", lambda: load(), True))
+    body.add_widget(ActionRow("Refresh home", "refresh", lambda: load()))
     nav(outer)
     def load():
-        balance.text = "Loading balance..."
+        balance_row.subtitle.text = "Loading…"
         recent.clear_widgets()
         chart.update_values([])
         run(manager.auth_client.dashboard, update_home, status)
@@ -201,8 +221,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
     home.bind(on_leave=lambda *_: recent.clear_widgets())
 
     menu, _, body = make("menu", "ARTH")
-    body.add_widget(menu_name)
-    body.add_widget(label("Your ARTH account", 32, "Caption", theme.SECONDARY_TEXT))
+    body.add_widget(GlassCard(menu_name, label("Your ARTH account", 32, "Caption", theme.SECONDARY_TEXT)))
     for name, title in (("home", "Home"), ("payments", "Payments"), ("transactions", "Transactions"),
                         ("accounts", "Bank accounts / My Cards"), ("promotions", "Promotions"),
                         ("savings", "Savings"), ("analytics", "Financial insights"), ("notifications", "Alerts"), ("settings", "Settings"), ("profile", "Profile")):
@@ -210,13 +229,12 @@ def install_dashboard(manager: ScreenManager, sign_out):
     body.add_widget(button("Sign out", sign_out))
 
     profile, outer, body = make("profile", "Profile")
-    body.add_widget(label("Your profile", 88, "H5", theme.PRIMARY))
-    body.add_widget(profile_name)
+    body.add_widget(GlassCard(label("Your profile", 48, "H5", theme.PRIMARY), profile_name))
     body.add_widget(profile_status)
     phone_input = field("Your fictional payment number")
     phone_status = label("", 64)
     body.add_widget(label("Payment number: choose 9000000000 or 9000000003–9000000099. Assigned numbers cannot be changed.", 88))
-    body.add_widget(phone_input)
+    body.add_widget(GlassCard(phone_input))
     body.add_widget(phone_status)
     def phone_loaded(data):
         phone_input.text = data["phone"] or ""
@@ -243,7 +261,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
     body.add_widget(label("Simulated accounts only. No real bank linking.", 72))
     account_summary = label("", 100)
     account_status = label("", 48)
-    body.add_widget(account_summary)
+    body.add_widget(GlassCard(label("Your accounts", 36, "H6", theme.INK, align="left"), account_summary))
     body.add_widget(account_status)
     def show_accounts(data):
         accounts = data["accounts"]
@@ -293,6 +311,6 @@ def install_dashboard(manager: ScreenManager, sign_out):
         body.add_widget(label(copy, 110))
         if name == "payments":
             for target, action in (("scan", "Scan & Pay"), ("send", "Send money"), ("receive", "Receive money"), ("services", "Bills and recharge")):
-                body.add_widget(button(action, lambda target=target: go(target)))
+                body.add_widget(GlassCard(ActionRow(action, {"scan":"qrcode-scan", "send":"cellphone", "receive":"qrcode", "services":"wallet-outline"}[target], lambda target=target: go(target))))
         body.add_widget(button("Back to home", lambda: go("home"), True))
         nav(outer)

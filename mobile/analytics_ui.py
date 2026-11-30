@@ -7,10 +7,12 @@ try:
     from .onboarding_ui import label, field, button
     from .dashboard_data import inr
     from .payment_data import parse_amount
+    from .ui_components import GlassCard
 except ImportError:
     from onboarding_ui import label, field, button
     from dashboard_data import inr
     from payment_data import parse_amount
+    from ui_components import GlassCard
 
 def money(value):
     return inr(value) if value is not None else "Not set / unavailable"
@@ -24,8 +26,9 @@ def install_analytics_screens(manager, make, nav, go, run):
     report = label("", 220)
     categories = label("", 220)
     status = label("", 60)
-    for widget in (report, categories, status):
-        body.add_widget(widget)
+    body.add_widget(GlassCard(label("Monthly overview", 36, "H6", align="left"), report))
+    body.add_widget(GlassCard(label("Spending by category", 36, "H6", align="left"), categories))
+    body.add_widget(status)
     budget = field("Monthly spending budget in INR")
     body.add_widget(budget)
 
@@ -71,8 +74,10 @@ def install_analytics_screens(manager, make, nav, go, run):
     target = field("Target in INR")
     transfer = field("Move INR from checking to savings")
     goal_status = label("", 72)
-    for widget in (goal_report, title, target, transfer, goal_status):
-        body.add_widget(widget)
+    body.add_widget(GlassCard(goal_report))
+    body.add_widget(GlassCard(label("Set your goal", 36, "H6", align="left"), title, target))
+    body.add_widget(GlassCard(transfer))
+    body.add_widget(goal_status)
     pending = {}
     def show_goal(data):
         goal_report.text = (data["title"] or "No goal yet") + "\nSaved: " + money(data["saved_minor"]) + "\nTarget: " + money(data["target_minor"]) + "\nRemaining: " + money(data["remaining_minor"])
@@ -120,8 +125,9 @@ def install_analytics_screens(manager, make, nav, go, run):
     risk_report = label("", 160)
     risk_flags = label("", 180)
     risk_status = label("", 64)
-    for widget in (risk_report, risk_flags, risk_status):
-        body.add_widget(widget)
+    body.add_widget(GlassCard(risk_report))
+    body.add_widget(GlassCard(risk_flags))
+    body.add_widget(risk_status)
     def show_risk(data):
         risk_report.text = ("Month: " + data["month"] + "\nEvaluated: " + str(data["evaluated_count"]) +
                             "\nML review flags: " + str(data["flagged_count"]) +
@@ -147,7 +153,7 @@ def install_analytics_screens(manager, make, nav, go, run):
     body.add_widget(consent)
     answer = label("", 240)
     error = label("", 60)
-    body.add_widget(answer)
+    body.add_widget(GlassCard(answer))
     body.add_widget(error)
     def ask(topic):
         allow_external = consent.active
