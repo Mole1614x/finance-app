@@ -15,11 +15,13 @@ try:
     from .dashboard_data import inr, chart_fractions
     from .onboarding_ui import label, panel, button, field
     from .api import APIError
+    from .ui_components import title_band
 except ImportError:
     import theme
     from dashboard_data import inr, chart_fractions
     from onboarding_ui import label, panel, button, field
     from api import APIError
+    from ui_components import title_band
 
 
 class CashflowChart(Widget):
@@ -54,7 +56,7 @@ class CashflowChart(Widget):
 def install_dashboard(manager: ScreenManager, sign_out):
     busy = False
     manager.dashboard_busy = False
-    current_name = label("ARTH", 56, "H5", theme.WHITE)
+    current_name = label("ARTH", 56, "H5", theme.WHITE, align="left")
     menu_name = label("Demo user", 56, "H5")
     balance = label("Loading balance...", 52, "H5", "#087943")
     status = label("", 48)
@@ -104,7 +106,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
         screen.add_widget(outer)
         manager.add_widget(screen)
         if title:
-            body.add_widget(label(title, 56, "H4"))
+            body.add_widget(title_band(title))
         return screen, outer, body
 
     def nav(outer):
@@ -116,7 +118,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
 
     def update_home(data):
         name = data["display_name"]
-        current_name.text = "Welcome, " + name
+        current_name.text = "Welcome,\n" + name
         menu_name.text = name
         balance.text = inr(data["balance_minor"])
         chart.update_values(data["cashflow_minor"])
@@ -125,7 +127,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
     home, outer, body = make("home")
     header = MDCard(orientation="vertical", size_hint_y=None, height=dp(176),
                     radius=[dp(30)], padding=dp(12), md_bg_color=get_color_from_hex(theme.PRIMARY))
-    header.add_widget(button("Menu", lambda: go("menu"), True))
+    header.add_widget(button("☰  Menu", lambda: go("menu"), True))
     header.add_widget(current_name)
     header.add_widget(label("ARTH | DEMO", 28, "Caption", theme.WHITE))
     body.add_widget(header)
@@ -136,7 +138,9 @@ def install_dashboard(manager: ScreenManager, sign_out):
     card.add_widget(chart)
     card.add_widget(label("Current month net demo cashflow (UTC)", 32, "Caption"))
     body.add_widget(card)
-    body.add_widget(button("Check your bank accounts", lambda: go("accounts")))
+    accounts_cta = button("Check your\nbank accounts  →", lambda: go("accounts"))
+    accounts_cta.height = dp(112)
+    body.add_widget(accounts_cta)
     body.add_widget(label("Quick actions", 36, "H6"))
     actions = GridLayout(cols=2, spacing=dp(8), size_hint_y=None)
     actions.bind(minimum_height=actions.setter("height"))
@@ -162,6 +166,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
 
     menu, _, body = make("menu", "ARTH")
     body.add_widget(menu_name)
+    body.add_widget(label("Your ARTH account", 32, "Caption", theme.SECONDARY_TEXT))
     for name, title in (("home", "Home"), ("payments", "Payments"), ("transactions", "Transactions"),
                         ("accounts", "Bank accounts / My Cards"), ("promotions", "Promotions"),
                         ("savings", "Savings"), ("analytics", "Financial insights"), ("settings", "Settings"), ("profile", "Profile")):
@@ -169,6 +174,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
     body.add_widget(button("Sign out", sign_out))
 
     profile, outer, body = make("profile", "Profile")
+    body.add_widget(label("Your profile", 88, "H5", theme.PRIMARY))
     body.add_widget(profile_name)
     body.add_widget(profile_status)
     phone_input = field("Your fictional payment number")
