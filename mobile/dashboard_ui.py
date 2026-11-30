@@ -171,6 +171,20 @@ def install_dashboard(manager: ScreenManager, sign_out):
     profile, outer, body = make("profile", "Profile")
     body.add_widget(profile_name)
     body.add_widget(profile_status)
+    phone_input = field("Your fictional payment number")
+    phone_status = label("", 64)
+    body.add_widget(label("Payment number: choose 9000000000 or 9000000003–9000000099. Assigned numbers cannot be changed.", 88))
+    body.add_widget(phone_input)
+    body.add_widget(phone_status)
+    def phone_loaded(data):
+        phone_input.text = data["phone"] or ""
+        phone_status.text = "Your number is registered." if data["phone"] else "No payment number registered."
+    body.add_widget(button("Show my payment number", lambda: run(manager.auth_client.demo_phone, phone_loaded, phone_status), True))
+    def save_phone():
+        value = phone_input.text.strip()
+        run(lambda: manager.auth_client.claim_demo_phone(value), phone_loaded, phone_status)
+    body.add_widget(button("Register payment number", save_phone))
+    profile.bind(on_leave=lambda *_: (setattr(phone_input, "text", ""), setattr(phone_status, "text", "")))
     def profile_loaded(data):
         profile_name.text = data["display_name"]
     profile.bind(on_pre_enter=lambda *_: run(manager.auth_client.profile, profile_loaded, profile_status))
