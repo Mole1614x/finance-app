@@ -6,17 +6,18 @@ from uuid import uuid4
 from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp
 from kivy.uix.widget import Widget
+from kivy.uix.boxlayout import BoxLayout
 from kivy.core.clipboard import Clipboard
 try:
     from .onboarding_ui import label, button, field
     from .dashboard_data import inr
-    from .payment_data import parse_amount, parse_identifier
+    from .payment_data import parse_amount, parse_identifier, parse_recipient
     from .pending_payment import PendingStore
     from .camera_ui import DemoScanner
 except ImportError:
     from onboarding_ui import label, button, field
     from dashboard_data import inr
-    from payment_data import parse_amount, parse_identifier
+    from payment_data import parse_amount, parse_identifier, parse_recipient
     from pending_payment import PendingStore
     from camera_ui import DemoScanner
 
@@ -52,11 +53,27 @@ class QRDisplay(Widget):
 def install_payment_screens(manager, make, nav, go, run):
     send, outer, body = make("send", "Send demo money")
     body.add_widget(label("ARTH demo network only. No real funds.", 56))
-    recipient = field("ARTH demo payment identifier")
+    recipient = field("Demo mobile number or ARTH ID")
     amount = field("Amount in INR")
     send_status = label("", 64)
     for item in (recipient, amount, send_status):
         body.add_widget(item)
+
+    body.add_widget(label("Pay by mobile number, ARTH ID or Scan & Pay. Fictional numbers only.", 72))
+    body.add_widget(button("Demo Receiver One • 9000000001", lambda: setattr(recipient, "text", "9000000001"), True))
+    body.add_widget(button("Demo Receiver Two • 9000000002", lambda: setattr(recipient, "text", "9000000002"), True))
+    contact_list = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(4))
+    contact_list.bind(minimum_height=contact_list.setter("height"))
+    body.add_widget(contact_list)
+    def show_contacts(data):
+        contact_list.clear_widgets()
+        if not data["contacts"]:
+            contact_list.add_widget(label("No recent phone contacts."))
+        for contact in data["contacts"]:
+            phone = contact["phone"]
+            contact_list.add_widget(button(contact["display_name"] + " • " + phone,
+                lambda value=phone: setattr(recipient, "text", value), True))
+    body.add_widget(button("Recent contacts", lambda: run(manager.auth_client.recent_contacts, show_contacts, send_status), True))
 
     draft = {}
     confirmation, confirm_outer, confirm_body = make("payment_confirm", "Confirm payment")
@@ -108,7 +125,7 @@ def install_payment_screens(manager, make, nav, go, run):
         if manager.dashboard_busy:
             return
         try:
-            ident, minor = parse_identifier(recipient.text), parse_amount(amount.text)
+            (kind, ident), minor = parse_recipient(recipient.text), parse_amount(amount.text)
         except ValueError as exc:
             send_status.text = str(exc)
             return
@@ -120,7 +137,7 @@ def install_payment_screens(manager, make, nav, go, run):
                 raise ValueError(storage_error()) from None
             if record:
                 return owner, record, None
-            return owner, None, client.resolve_payment(ident)
+            return owner, None, (client.resolve_phone(ident) if kind == "phone" else client.resolve_payment(ident))
         def ready(value):
             owner, record, data = value
             if record:
@@ -129,7 +146,8 @@ def install_payment_screens(manager, make, nav, go, run):
             draft.clear()
             draft.update(identifier=data["payment_id"], amount=minor, owner=owner,
                          key=str(uuid4()), token=client.access, attempted=False)
-            summary.text = inr(minor) + "\nTo " + data["payment_id"]
+            target = (data["display_name"] + " (" + data["phone"] + ")") if "phone" in data else data["payment_id"]
+            summary.text = inr(minor) + "\nTo " + target
             confirm_status.text = "Confirm simulated transfer."
             go("payment_confirm")
         run(operation, ready, send_status)
@@ -205,6 +223,7 @@ def install_payment_screens(manager, make, nav, go, run):
         go("send")
 
     send.bind(on_pre_enter=lambda *_: restore())
+    send.bind(on_leave=lambda *_: contact_list.clear_widgets())
     body.add_widget(button("Recover pending payment", restore, True))
     body.add_widget(button("Review transfer", prepare))
     body.add_widget(button("Back", lambda: go("home"), True))
