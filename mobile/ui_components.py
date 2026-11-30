@@ -29,6 +29,8 @@ def label(text, height=48, size="Body1", color=theme.TEXT, align="center"):
     sizes = {"H2": 40, "H3": 36, "H4": 28, "H5": 24, "H6": 20,
              "Subtitle1": 16, "Body1": 14, "Body2": 14, "Caption": 12}
     widget.font_size = sp(sizes.get(size, 14))
+    if size in {"H2", "H3", "H4", "H5", "H6", "Subtitle1"}:
+        widget.bold = True
     def wrap(*_):
         widget.text_size = (max(dp(1), widget.width), None)
     def fit(*_):
@@ -51,7 +53,7 @@ def panel():
     wrapper.add_widget(Widget())
     content.bind(height=wrapper.setter("height"))
     wrapper.bind(width=lambda w, value: setattr(content, "width", min(value, dp(theme.MAX_CONTENT))))
-    scroll = ScrollView(do_scroll_x=False)
+    scroll = ScrollView(do_scroll_x=False, bar_width=dp(3), scroll_type=["bars", "content"])
     scroll.add_widget(wrapper)
     return scroll, content
 
@@ -110,6 +112,7 @@ class ArthActionButton(Button):
         else:
             self.outline_tint.rgba = (0,0,0,0)
         self.color = get_color_from_hex(theme.ink(foreground) if self.flat or self.disabled else foreground)
+        self.bold = not self.flat or self.keypad
 
 def fixed_text(text, size=14, color=theme.INK, bold=False, align="left", **kwargs):
     widget = Label(text=text, font_size=sp(size), color=get_color_from_hex(color),
@@ -149,11 +152,11 @@ def glass_background(widget):
     return widget
 
 
-def glass_surface(widget, radius=24, opacity=.76):
+def glass_surface(widget, radius=18, opacity=.90):
     """Translucent panel, restrained shadow and a fine specular edge."""
     r = dp(radius)
     with widget.canvas.before:
-        Color(.23, .32, .58, .07)
+        Color(.23, .32, .58, .045)
         shadow = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[r])
         tint = Color(1, 1, 1, opacity)
         fill = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[r])
@@ -240,10 +243,12 @@ class PaymentTile(ButtonBehavior, BoxLayout):
         anchor = AnchorLayout(size_hint_y=None, height=dp(32 if compact else 54))
         circle = AnchorLayout(size_hint=(None, None),
                               size=(dp(46 if compact else 54), dp(30 if compact else 54)))
+        if compact and branded:
+            circle.size = (dp(48), dp(40))
         with circle.canvas.before:
             circle_color = avatar_color or (theme.PRIMARY if branded or selected else theme.SOFT_BLUE if not compact else theme.NAV)
             self.tint = Color(*get_color_from_hex(theme.fill(circle_color)))
-            shape = RoundedRectangle(pos=circle.pos, size=circle.size, radius=[dp(27)])
+            shape = RoundedRectangle(pos=circle.pos, size=circle.size, radius=[dp(16 if branded and not compact else 27)])
         def sync(*_):
             shape.pos, shape.size = circle.pos, circle.size
         circle.bind(pos=sync, size=sync)
@@ -358,6 +363,8 @@ class DemoPinPad(GlassCard):
             self.entry.cursor_color = get_color_from_hex(theme.ink(theme.PRIMARY))
         theme.observe(self.entry, recolor)
         self.add_widget(self.entry)
+        self.indicator = label("○   ○   ○   ○", 36, "H5", theme.PRIMARY)
+        self.add_widget(self.indicator)
         self.status = label("", 28, "Caption", theme.ERROR)
         self.add_widget(self.status)
         self.confirm = button(action_text, self.submit)
@@ -372,6 +379,7 @@ class DemoPinPad(GlassCard):
 
     def changed(self, _, value):
         self.confirm.disabled = len(value) != 4
+        self.indicator.text = "   ".join("●" if i < len(value) else "○" for i in range(4))
         self.status.text = ""
 
     def key(self, value):
@@ -394,3 +402,25 @@ class DemoPinPad(GlassCard):
         self.entry.focus = False
         self.entry.text = ""
         self.status.text = ""
+
+class ProcessingRing(BoxLayout):
+    """Reference-style status ring with the live, real demo amount in the center."""
+    def __init__(self, amount, **kwargs):
+        super().__init__(size_hint_y=None, height=dp(190), **kwargs)
+        self.add_widget(amount)
+        with self.canvas.before:
+            Color(*get_color_from_hex(theme.BORDER))
+            self.track = Line(circle=(0, 0, 1), width=dp(4))
+            Color(*get_color_from_hex(theme.SUCCESS))
+            self.upper = Line(circle=(0, 0, 1, 0, 180), width=dp(4))
+            Color(*get_color_from_hex(theme.PRIMARY))
+            self.lower = Line(circle=(0, 0, 1, 180, 360), width=dp(4))
+        self.bind(pos=self.sync, size=self.sync)
+        self.sync()
+
+    def sync(self, *_):
+        x, y = self.center
+        r = min(self.width, self.height) * .40
+        self.track.circle = (x, y, r)
+        self.upper.circle = (x, y, r, 0, 180)
+        self.lower.circle = (x, y, r, 180, 360)
