@@ -21,10 +21,10 @@ except ImportError:  # Buildozer entry point
 
 
 try:
-    from .ui_components import label, panel, button, field
+    from .ui_components import label, panel, button, field, glass_background, brand_surface, GlassCard
     from .reference_art import gradient, otp_art
 except ImportError:
-    from ui_components import label, panel, button, field
+    from ui_components import label, panel, button, field, glass_background, brand_surface, GlassCard
     from reference_art import gradient, otp_art
 
 
@@ -34,10 +34,10 @@ class Header(BoxLayout):
                          height=dp(height), padding=dp(20), **kwargs)
         with self.canvas.before:
             Color(1,1,1,1)
-            self.bg = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(0)], texture=gradient("header"))
+            self.bg = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(0)], texture=gradient("button"))
         self.bind(pos=self.sync, size=self.sync)
         self.add_widget(label("ARTH", 62, "H4", theme.WHITE, align="left"))
-        self.add_widget(label("Welcome\nBack", 80, "H5", theme.WHITE, align="left"))
+        self.add_widget(label("Fast. Simple. Demo payments.", 56, "H5", theme.WHITE, align="left"))
         self.add_widget(Widget())
 
     def sync(self, *_):
@@ -77,6 +77,7 @@ def install_onboarding(manager):
     def make(name):
         screen = Screen(name=name)
         scroll, body = panel()
+        glass_background(screen)
         screen.add_widget(scroll)
         manager.add_widget(screen)
         return body
@@ -88,9 +89,14 @@ def install_onboarding(manager):
     splash.add_widget(button("Continue", lambda: go("welcome")))
 
     welcome = make("welcome")
-    welcome.add_widget(Header(320))
+    welcome.add_widget(Header(240))
+    welcome.add_widget(label("Send money in seconds", 48, "H5", theme.PRIMARY))
+    welcome.add_widget(label("Scan ARTH QR codes and explore simulated payments.", 54))
     welcome.add_widget(button("Sign in", lambda: go("signin")))
     welcome.add_widget(button("Sign up", lambda: go("signup"), True))
+    from kivymd.app import MDApp
+    welcome.add_widget(button("Light mode", lambda: MDApp.get_running_app().apply_mode("light"), True))
+    welcome.add_widget(button("Dark mode", lambda: MDApp.get_running_app().apply_mode("dark"), True))
     welcome.add_widget(label("Demo only. Do not enter real credentials.", 60))
 
     for name, title in (("signin", "Sign in"), ("signup", "Sign up")):
@@ -99,8 +105,7 @@ def install_onboarding(manager):
         body.add_widget(label(title, 52, "H5", align="left"))
         body.add_widget(label("Use a fictional @example.com address and demo password", 48))
         email, password = field("Email address"), field("Password", True)
-        body.add_widget(email)
-        body.add_widget(password)
+        body.add_widget(GlassCard(email, password))
         error = label("", 60)
         body.add_widget(error)
         def submit(e=email, p=password, msg=error, mode=name):
@@ -123,7 +128,7 @@ def install_onboarding(manager):
     phone.add_widget(label("OTP Verification", 50, "H5"))
     phone.add_widget(label("Demo verification only. No SMS is sent.", 64))
     number = field("+91 demo number", numeric=True)
-    phone.add_widget(number)
+    phone.add_widget(GlassCard(number))
     phone.add_widget(label("Use 9000000000 for demo OTP only"))
     phone_error = label("", 48)
     phone.add_widget(phone_error)
@@ -146,7 +151,7 @@ def install_onboarding(manager):
     demo_hint = label("Request a demo code")
     otp.add_widget(demo_hint)
     code = field("Enter four-digit demo code", numeric=True)
-    otp.add_widget(code)
+    otp.add_widget(GlassCard(code))
     otp_error = label("", 48)
     otp.add_widget(otp_error)
     def verify():

@@ -23,10 +23,15 @@ def label(text, height=48, size="Body1", color=theme.TEXT, align="center"):
                      height=dp(height), theme_text_color="Custom",
                      text_color=get_color_from_hex(color), halign=align,
                      markup=False)
+    # Reference typography scale: 28/24/20 headings, 16/14 body, 12 captions.
+    sizes = {"H2": 40, "H3": 36, "H4": 28, "H5": 24, "H6": 20,
+             "Subtitle1": 16, "Body1": 14, "Body2": 14, "Caption": 12}
+    widget.font_size = sp(sizes.get(size, 14))
     def wrap(*_):
         widget.text_size = (max(dp(1), widget.width), None)
     def fit(*_):
         widget.height = max(dp(height), widget.texture_size[1]+dp(8))
+    theme.observe(widget, lambda: setattr(widget, "text_color", get_color_from_hex(theme.ink(color))))
     widget.bind(width=wrap, texture_size=fit)
     wrap()
     fit()
@@ -66,9 +71,10 @@ class ArthActionButton(Button):
                   texture_size=self.fit)
         self.bind(on_release=lambda *_: callback())
         self.bind(parent=lambda *_: self.refresh_glass())
-        self.sync()
+        theme.observe(self, self.sync)
 
     def refresh_glass(self):
+        self.glass = False
         node = self.parent
         while node is not None:
             if getattr(node, "arth_glass", False):
@@ -94,29 +100,31 @@ class ArthActionButton(Button):
             foreground = theme.INK
         active_gradient = not self.flat and not self.disabled and self.state != "down"
         self.shape.texture = gradient("button") if active_gradient else None
-        self.tint.rgba = (1,1,1,1) if active_gradient else get_color_from_hex(background)
+        self.tint.rgba = (1,1,1,1) if active_gradient else get_color_from_hex(theme.fill(background))
         self.outline.rounded_rectangle = (self.x,self.y,max(1,self.width),max(1,self.height),dp(theme.BUTTON_RADIUS))
         if self.glass and self.flat and not self.disabled:
-            self.tint.rgba = (1,1,1,.83) if self.state != "down" else (.84,.88,.98,.95)
-            self.outline_tint.rgba = (1,1,1,.95)
+            self.tint.rgba = ((.14,.19,.31,.90) if self.state != "down" else (.23,.27,.43,.95)) if theme.dark() else ((1,1,1,.83) if self.state != "down" else (.84,.88,.98,.95))
+            self.outline_tint.rgba = (.60,.65,.90,.30) if theme.dark() else (1,1,1,.95)
         else:
             self.outline_tint.rgba = (0,0,0,0)
-        self.color = get_color_from_hex(foreground)
+        self.color = get_color_from_hex(theme.ink(foreground) if self.flat or self.disabled else foreground)
 
 def fixed_text(text, size=14, color=theme.INK, bold=False, align="left", **kwargs):
     widget = Label(text=text, font_size=sp(size), color=get_color_from_hex(color),
                    bold=bold, halign=align, valign="middle", **kwargs)
+    theme.observe(widget, lambda: setattr(widget, "color", get_color_from_hex(theme.ink(color))))
     widget.bind(size=lambda w, value: setattr(w, "text_size", value))
     return widget
 
 
 def surface(widget, fill, radius=20):
     with widget.canvas.before:
-        Color(*get_color_from_hex(fill))
+        tint = Color(*get_color_from_hex(theme.fill(fill)))
         bg = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[dp(radius)])
     def sync(*_):
         bg.pos, bg.size = widget.pos, widget.size
     widget.bind(pos=sync, size=sync)
+    theme.observe(widget, lambda: setattr(tint, "rgba", get_color_from_hex(theme.fill(fill))))
     return widget
 
 
@@ -128,6 +136,7 @@ def glass_background(widget):
     def sync(*_):
         bg.pos, bg.size = widget.pos, widget.size
     widget.bind(pos=sync, size=sync)
+    theme.observe(widget, lambda: setattr(bg, "texture", gradient("glass_dark" if theme.dark() else "glass")))
     return widget
 
 
@@ -137,9 +146,9 @@ def glass_surface(widget, radius=24, opacity=.76):
     with widget.canvas.before:
         Color(.23, .32, .58, .07)
         shadow = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[r])
-        Color(1, 1, 1, opacity)
+        tint = Color(1, 1, 1, opacity)
         fill = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[r])
-        Color(1, 1, 1, .95)
+        shine = Color(1, 1, 1, .95)
         edge = Line(rounded_rectangle=(widget.x, widget.y, max(1,widget.width), max(1,widget.height), r), width=1.15)
     def sync(*_):
         shadow.pos = (widget.x, widget.y-dp(2))
@@ -147,6 +156,10 @@ def glass_surface(widget, radius=24, opacity=.76):
         fill.pos, fill.size = widget.pos, widget.size
         edge.rounded_rectangle = (widget.x, widget.y, max(1,widget.width), max(1,widget.height), r)
     widget.bind(pos=sync, size=sync)
+    def recolor():
+        tint.rgba = (.12,.17,.27,opacity) if theme.dark() else (1,1,1,opacity)
+        shine.rgba = (.65,.70,.95,.30) if theme.dark() else (1,1,1,.95)
+    theme.observe(widget, recolor)
     sync()
     return widget
 
@@ -168,16 +181,31 @@ class GlassCard(BoxLayout):
                 child.refresh_glass()
 
 
+def icon_widget(icon, color=theme.ACTION, **kwargs):
+    item = MDIcon(icon=icon, theme_text_color="Custom",
+                  text_color=get_color_from_hex(color), **kwargs)
+    theme.observe(item, lambda: setattr(item, "text_color", get_color_from_hex(theme.ink(color))))
+    return item
+
+def brand_surface(widget, radius=24):
+    with widget.canvas.before:
+        Color(1,1,1,1)
+        bg = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[dp(radius)], texture=gradient("button"))
+    def sync(*_):
+        bg.pos, bg.size = widget.pos, widget.size
+    widget.bind(pos=sync, size=sync)
+    sync()
+    return widget
+
 class ActionRow(ButtonBehavior, BoxLayout):
     """Quiet list action with an icon, clear label and optional live subtitle."""
     def __init__(self, text, icon, callback, subtitle="", pill=False, **kwargs):
         super().__init__(orientation="horizontal", size_hint_y=None,
-                         height=dp(54 if pill else 60), spacing=dp(12),
+                         height=dp(54 if pill else 68 if subtitle else 56), spacing=dp(12),
                          padding=[dp(14 if pill else 4), dp(4)], **kwargs)
         if pill:
             surface(self, theme.SOFT_BLUE, 28)
-        glyph = MDIcon(icon=icon, theme_text_color="Custom",
-                       text_color=get_color_from_hex(theme.ACTION), size_hint=(None, 1), width=dp(30))
+        glyph = icon_widget(icon, size_hint=(None, 1), width=dp(30))
         self.add_widget(glyph)
         stack = BoxLayout(orientation="vertical")
         stack.add_widget(fixed_text(text, 15, theme.INK))
@@ -186,14 +214,13 @@ class ActionRow(ButtonBehavior, BoxLayout):
             stack.add_widget(self.subtitle)
         self.add_widget(stack)
         if not pill:
-            self.add_widget(MDIcon(icon="chevron-right", theme_text_color="Custom",
-                text_color=get_color_from_hex(theme.SECONDARY_TEXT), size_hint=(None, 1), width=dp(24)))
+            self.add_widget(icon_widget("chevron-right", theme.SECONDARY_TEXT, size_hint=(None, 1), width=dp(24)))
         self.bind(on_release=lambda *_: callback())
 
 
 class PaymentTile(ButtonBehavior, BoxLayout):
     """Large, keyboard-independent touch target with a familiar Material icon."""
-    def __init__(self, text, icon, callback, selected=False, compact=False, initials=None, avatar_color=None, **kwargs):
+    def __init__(self, text, icon, callback, selected=False, compact=False, initials=None, avatar_color=None, branded=False, **kwargs):
         super().__init__(orientation="vertical", size_hint_y=None,
                          height=dp(64 if compact else 94), spacing=dp(2),
                          padding=[dp(2), dp(4), dp(2), dp(4)], **kwargs)
@@ -201,17 +228,18 @@ class PaymentTile(ButtonBehavior, BoxLayout):
         circle = AnchorLayout(size_hint=(None, None),
                               size=(dp(46 if compact else 54), dp(30 if compact else 54)))
         with circle.canvas.before:
-            self.tint = Color(*get_color_from_hex(avatar_color or (theme.SOFT_BLUE if selected or not compact else theme.WHITE)))
+            circle_color = avatar_color or (theme.PRIMARY if branded or selected else theme.SOFT_BLUE if not compact else theme.NAV)
+            self.tint = Color(*get_color_from_hex(theme.fill(circle_color)))
             shape = RoundedRectangle(pos=circle.pos, size=circle.size, radius=[dp(27)])
         def sync(*_):
             shape.pos, shape.size = circle.pos, circle.size
         circle.bind(pos=sync, size=sync)
-        glyph = MDIcon(icon=icon, theme_text_color="Custom",
-                       text_color=get_color_from_hex(theme.ACTION if selected or not compact else theme.SECONDARY_TEXT)) if not initials else fixed_text(initials, 20, theme.WHITE, True, "center")
+        theme.observe(self, lambda: setattr(self.tint, "rgba", get_color_from_hex(theme.fill(circle_color))))
+        glyph = icon_widget(icon, theme.WHITE if branded or compact or selected else theme.ACTION) if not initials else fixed_text(initials, 20, theme.WHITE, True, "center")
         circle.add_widget(glyph)
         anchor.add_widget(circle)
         self.add_widget(anchor)
-        self.add_widget(fixed_text(text, 12, theme.ACTION if selected else theme.INK, align="center"))
+        self.add_widget(fixed_text(text, 12, theme.WHITE if compact else theme.ACTION if selected else theme.INK, align="center"))
         self.bind(on_release=lambda *_: callback())
 
 def title_band(text):
@@ -244,6 +272,15 @@ def button(text, callback, flat=False, **kwargs):
     return ArthActionButton(text, callback, flat, **kwargs)
 
 def field(hint, password=False, numeric=False):
-    return MDTextField(hint_text=hint, password=password, multiline=False,
+    widget = MDTextField(hint_text=hint, password=password, multiline=False,
                        input_filter="int" if numeric else None,
-                       size_hint_y=None, height=dp(64), mode="line", line_color_normal=get_color_from_hex("#B8B9F7"), line_color_focus=get_color_from_hex(theme.PRIMARY))
+                       size_hint_y=None, height=dp(58), mode="rectangle",
+                       line_color_normal=get_color_from_hex(theme.BORDER), line_color_focus=get_color_from_hex(theme.PRIMARY))
+    def recolor():
+        for attr, color in (("text_color_normal", theme.TEXT), ("text_color_focus", theme.INK),
+                            ("hint_text_color_normal", theme.SECONDARY_TEXT), ("hint_text_color_focus", theme.PRIMARY),
+                            ("line_color_normal", theme.BORDER), ("line_color_focus", theme.PRIMARY)):
+            if hasattr(widget, attr):
+                setattr(widget, attr, get_color_from_hex(theme.ink(color) if "line" not in attr else theme.fill(color)))
+    theme.observe(widget, recolor)
+    return widget

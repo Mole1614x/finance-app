@@ -1,16 +1,17 @@
 """Authenticated transaction history, filters and receipt view."""
 from kivy.metrics import dp
+from datetime import datetime, timezone
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.spinner import Spinner
 from kivy.core.clipboard import Clipboard
 try:
     from .onboarding_ui import label, button
-    from .transaction_data import row_label, receipt_text
-    from .ui_components import GlassCard
+    from .transaction_data import row_label, receipt_text, NAMES, time_label
+    from .ui_components import GlassCard, field, ActionRow
 except ImportError:
     from onboarding_ui import label, button
-    from transaction_data import row_label, receipt_text
-    from ui_components import GlassCard
+    from transaction_data import row_label, receipt_text, NAMES, time_label
+    from ui_components import GlassCard, field, ActionRow
 
 def install_transaction_screens(manager, make, nav, go, run):
     screen, outer, body = make("transactions", "Transaction history")
@@ -20,13 +21,14 @@ def install_transaction_screens(manager, make, nav, go, run):
     selector = Spinner(text="All", values=list(names), size_hint_y=None, height=dp(48))
     selector.background_normal = ""
     selector.background_color = (.24,.34,.67,1)
-    body.add_widget(GlassCard(label("Filter activity", 30, "Subtitle1", align="left"), selector))
+    search = field("Search loaded transactions")
+    body.add_widget(GlassCard(search, selector))
     items = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
     items.bind(minimum_height=items.setter("height"))
     body.add_widget(items)
     status = label("", 60)
     body.add_widget(status)
-    state = {"next": None}
+    state = {"next": None, "rows": []}
     detail, detail_outer, detail_body = make("transaction_receipt", "Demo receipt")
     detail_label = label("", 300)
     detail_body.add_widget(GlassCard(detail_label))
@@ -47,21 +49,38 @@ def install_transaction_screens(manager, make, nav, go, run):
             go("transaction_receipt")
         run(lambda: manager.auth_client.transaction(reference), ready, status)
 
+    def redraw(*_):
+        query = search.text.casefold().strip()
+        items.clear_widgets()
+        last_date = None
+        for row in state["rows"]:
+            if query and query not in row_label(row).casefold() and query not in str(row.get("id", "")).casefold():
+                continue
+            day = datetime.fromtimestamp(row["created_at"], timezone.utc).date()
+            if day != last_date:
+                items.add_widget(label(day.strftime("%d %b %Y") + " · UTC", 28, "Caption", align="left"))
+                last_date = day
+            kind = NAMES.get(row["kind"], "Transaction")
+            name = row.get("counterparty_name") or kind
+            items.add_widget(GlassCard(ActionRow(name, "history", lambda ref=row["id"]: show_detail(ref), row_label(row).split("\n")[0] + "\n" + time_label(row["created_at"]))))
+    search.bind(text=redraw)
+
     def load(offset=0):
         kind = names[selector.text]
         def render(data):
             if selector.text != next(k for k, v in names.items() if v == kind):
                 return
             if offset == 0:
-                items.clear_widgets()
-            for row in data["items"]:
-                items.add_widget(GlassCard(label(row_label(row), 58, "Body2", align="left"), button("View receipt", lambda ref=row["id"]: show_detail(ref), True)))
+                state["rows"] = []
+            state["rows"].extend(data["items"])
+            redraw()
             state["next"] = data["next_offset"]
             more.disabled = state["next"] is None
             if not data["items"] and offset == 0:
                 status.text = "No transactions found."
         if offset == 0:
             items.clear_widgets()
+            state["rows"] = []
             state["next"] = None
             more.disabled = True
         run(lambda: manager.auth_client.transactions(kind, offset), render, status)
@@ -77,5 +96,5 @@ def install_transaction_screens(manager, make, nav, go, run):
     body.add_widget(button("Back to home", lambda: go("home"), True))
     nav(outer)
     screen.bind(on_pre_enter=lambda *_: load())
-    screen.bind(on_leave=lambda *_: items.clear_widgets())
+    screen.bind(on_leave=lambda *_: (state["rows"].clear(), items.clear_widgets(), setattr(search, "text", "")))
     detail.bind(on_leave=lambda *_: setattr(detail_label, "text", ""))

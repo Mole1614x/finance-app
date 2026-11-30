@@ -28,8 +28,16 @@ def run():
                          "accounts", "profile", "services", "promotions", "analytics", "savings", "assistant"):
                 internal = manager.get_screen(name)
                 assert any(isinstance(w, GlassCard) for w in internal.walk()), name
-            assert not any(isinstance(w, GlassCard) for w in home.walk())
-            send = manager.get_screen("send")
+            assert any(isinstance(w, GlassCard) for w in home.walk())
+            from mobile import theme
+            original_mode = theme.mode
+            app.apply_mode("dark", persist=False)
+            assert theme.dark() and theme.ink(theme.TEXT) != theme.TEXT
+            assert gradient("glass_dark").size == (192,192)
+            app.apply_mode("light", persist=False)
+            assert not theme.dark() and theme.ink(theme.TEXT) == theme.TEXT
+            app.apply_mode(original_mode, persist=False)
+            send = manager.get_screen("send_amount")
             keys = {w.text for w in send.walk() if isinstance(w, ArthActionButton)}
             assert {"0","1","2","3","4","5","6","7","8","9",".","⌫","Review transfer"} <= keys
             manager.current = "welcome"

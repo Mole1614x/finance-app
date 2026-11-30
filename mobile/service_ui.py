@@ -4,17 +4,25 @@ from uuid import uuid4
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 try:
+    from . import theme
     from .onboarding_ui import label, button
     from .dashboard_data import inr
     from .ui_components import GlassCard
 except ImportError:
+    import theme
     from onboarding_ui import label, button
     from dashboard_data import inr
     from ui_components import GlassCard
 
 def install_service_screens(manager, make, nav, go, run):
     screen, outer, body = make("services", "Bills and recharge")
-    body.add_widget(label("Fictional providers only. No real bills, phone numbers or customer IDs.", 80))
+    body.add_widget(label("Fictional providers only. No real bills, phone numbers or customer IDs.", 56))
+    from kivy.uix.spinner import Spinner
+    category_filter = Spinner(text="All categories", values=["All categories"], size_hint_y=None, height=dp(48))
+    category_filter.background_normal = ""
+    category_filter.background_color = (.31,.25,.90,1)
+    body.add_widget(GlassCard(category_filter))
+    products = []
     catalog_box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
     catalog_box.bind(minimum_height=catalog_box.setter("height"))
     body.add_widget(catalog_box)
@@ -69,9 +77,11 @@ def install_service_screens(manager, make, nav, go, run):
     confirm_body.add_widget(label("A network error may mean the purchase completed. Do not discard an uncertain reference.", 80))
     confirm_body.add_widget(button("Discard reference", discard, True))
 
-    def show(data):
+    def render_catalog(*_):
         catalog_box.clear_widgets()
-        for product in data["items"]:
+        for product in products:
+            if category_filter.text != "All categories" and product["category"] != category_filter.text:
+                continue
             text = product["category"] + " | " + inr(product["amount_minor"])
             if product["kind"] == "bill":
                 text += " | " + ("Paid" if product["paid"] else "Due " + product["due_date"])
@@ -80,11 +90,19 @@ def install_service_screens(manager, make, nav, go, run):
             if not product["paid"]:
                 card.add_widget(button("Review purchase", lambda p=product: prepare(p), True))
             catalog_box.add_widget(card)
+    def show(data):
+        products[:] = data["items"]
+        category_filter.values = ["All categories"] + sorted({p["category"] for p in products})
+        if category_filter.text not in category_filter.values:
+            category_filter.text = "All categories"
+        render_catalog()
+    category_filter.bind(text=render_catalog)
     def load():
+        products.clear()
         catalog_box.clear_widgets()
         run(manager.auth_client.service_catalog, show, status)
     screen.bind(on_pre_enter=lambda *_: load())
-    screen.bind(on_leave=lambda *_: catalog_box.clear_widgets())
+    screen.bind(on_leave=lambda *_: (products.clear(), catalog_box.clear_widgets()))
     body.add_widget(button("Refresh bills", load, True))
     body.add_widget(button("Service orders", lambda: go("service_orders"), True))
     body.add_widget(button("Rewards", lambda: go("promotions"), True))
@@ -116,7 +134,20 @@ def install_service_screens(manager, make, nav, go, run):
     earned = label("", 80, "H5")
     offer = label("", 100)
     reward_status = label("", 60)
-    body.add_widget(GlassCard(earned, offer))
+    tabs = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
+    offers_card = GlassCard(offer)
+    rewards_card = GlassCard(earned)
+    content = BoxLayout(orientation="vertical", size_hint_y=None)
+    content.bind(minimum_height=content.setter("height"))
+    def select_tab(card):
+        content.clear_widgets()
+        content.add_widget(card)
+        theme.refresh(card)
+    tabs.add_widget(button("Offers", lambda: select_tab(offers_card), True))
+    tabs.add_widget(button("Rewards", lambda: select_tab(rewards_card), True))
+    body.add_widget(GlassCard(tabs))
+    body.add_widget(content)
+    select_tab(offers_card)
     body.add_widget(reward_status)
     def show_rewards(data):
         earned.text = "Lifetime demo cashback: " + inr(data["earned_minor"])
