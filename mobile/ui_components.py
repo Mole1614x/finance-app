@@ -23,6 +23,10 @@ def label(text, height=48, size="Body1", color=theme.TEXT, align="center"):
                      height=dp(height), theme_text_color="Custom",
                      text_color=get_color_from_hex(color), halign=align,
                      markup=False)
+    # Reference typography scale: 28/24/20 headings, 16/14 body, 12 captions.
+    sizes = {"H2": 40, "H3": 36, "H4": 28, "H5": 24, "H6": 20,
+             "Subtitle1": 16, "Body1": 14, "Body2": 14, "Caption": 12}
+    widget.font_size = sp(sizes.get(size, 14))
     def wrap(*_):
         widget.text_size = (max(dp(1), widget.width), None)
     def fit(*_):
@@ -70,6 +74,7 @@ class ArthActionButton(Button):
         theme.observe(self, self.sync)
 
     def refresh_glass(self):
+        self.glass = False
         node = self.parent
         while node is not None:
             if getattr(node, "arth_glass", False):
@@ -196,7 +201,7 @@ class ActionRow(ButtonBehavior, BoxLayout):
     """Quiet list action with an icon, clear label and optional live subtitle."""
     def __init__(self, text, icon, callback, subtitle="", pill=False, **kwargs):
         super().__init__(orientation="horizontal", size_hint_y=None,
-                         height=dp(54 if pill else 60), spacing=dp(12),
+                         height=dp(54 if pill else 68 if subtitle else 56), spacing=dp(12),
                          padding=[dp(14 if pill else 4), dp(4)], **kwargs)
         if pill:
             surface(self, theme.SOFT_BLUE, 28)
