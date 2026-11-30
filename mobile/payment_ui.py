@@ -15,14 +15,14 @@ try:
     from .payment_data import parse_amount, parse_identifier, parse_recipient
     from .pending_payment import PendingStore
     from .camera_ui import DemoScanner
-    from .ui_components import success_badge, ActionRow, GlassCard, brand_surface
+    from .ui_components import success_badge, ActionRow, GlassCard, brand_surface, DemoPinPad
 except ImportError:
     from onboarding_ui import label, button, field
     from dashboard_data import inr
     from payment_data import parse_amount, parse_identifier, parse_recipient
     from pending_payment import PendingStore
     from camera_ui import DemoScanner
-    from ui_components import success_badge, ActionRow, GlassCard, brand_surface
+    from ui_components import success_badge, ActionRow, GlassCard, brand_surface, DemoPinPad
 
 class QRDisplay(Widget):
     def __init__(self, **kwargs):
@@ -287,37 +287,15 @@ def install_payment_screens(manager, make, nav, go, run):
     nav(outer)
     nav(amount_outer)
     pin, _, pin_body = make("payment_pin", "Enter demo PIN")
-    pin_body.add_widget(label("Enter PIN", 72, "H3", "#4F40E6"))
-    pin_body.add_widget(label("Demo confirmation only. Use 1234, never your real PIN.", 62))
-    pin_digits = []
-    pin_dots = label("○  ○  ○  ○", 60, "H4")
-    pin_body.add_widget(pin_dots)
-    pin_status = label("", 42)
-    def pin_key(value):
-        if value == "⌫":
-            if pin_digits:
-                pin_digits.pop()
-        elif value == "✓":
-            if "".join(pin_digits) == "1234" and valid():
-                go("payment_confirm")
-                execute()
-                return
-            pin_status.text = "Use the sample PIN 1234."
-        elif len(pin_digits) < 4:
-            pin_digits.append(value)
-        pin_dots.text = "  ".join("●" if i < len(pin_digits) else "○" for i in range(4))
-    pin_keys = GridLayout(cols=3, spacing=dp(10), size_hint_y=None)
-    pin_keys.bind(minimum_height=pin_keys.setter("height"))
-    for value in ("1","2","3","4","5","6","7","8","9","⌫","0","✓"):
-        pin_keys.add_widget(button(value, lambda value=value: pin_key(value), True, keypad=True))
-    pin_body.add_widget(GlassCard(pin_keys))
-    pin_body.add_widget(pin_status)
+    pin_body.add_widget(label("Use demo PIN 1234. Never enter a real UPI PIN.", 44))
+    def finish_payment_pin():
+        if valid():
+            go("payment_confirm")
+            execute()
+    pin_pad = DemoPinPad(finish_payment_pin, "Confirm PIN & pay")
+    pin_body.add_widget(pin_pad)
     pin_body.add_widget(button("Back to confirmation", lambda: go("payment_confirm"), True))
-    def clear_pin(*_):
-        pin_digits.clear()
-        pin_dots.text = "○  ○  ○  ○"
-        pin_status.text = ""
-    pin.bind(on_leave=clear_pin)
+    pin.bind(on_leave=pin_pad.reset)
     def confirm_or_retry():
         if valid():
             if draft.get("attempted"):

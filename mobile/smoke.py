@@ -3,7 +3,7 @@ from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.uix.screenmanager import NoTransition
 from mobile.main import ArthApp
-from mobile.ui_components import ArthActionButton, PaymentTile, ActionRow, GlassCard
+from mobile.ui_components import ArthActionButton, PaymentTile, ActionRow, GlassCard, DemoPinPad
 from mobile.reference_art import gradient
 from kivymd.uix.textfield import MDTextField
 
@@ -38,6 +38,25 @@ def run():
             app.apply_mode("light", persist=False)
             assert not theme.dark() and theme.ink(theme.TEXT) == theme.TEXT
             app.apply_mode(original_mode, persist=False)
+            for name, title in (("app_pin", "Confirm PIN"), ("payment_pin", "Confirm PIN & pay")):
+                pad = next(w for w in manager.get_screen(name).walk() if isinstance(w, DemoPinPad))
+                assert pad.entry.password and not pad.entry.multiline
+                assert pad.confirm.text == title and pad.confirm.disabled
+                for digit in "1234":
+                    pad.key(digit)
+                assert pad.entry.text == "1234" and not pad.confirm.disabled
+                pad.key("5")
+                assert pad.entry.text == "1234"
+                pad.reset()
+                assert pad.confirm.disabled
+            accepted = []
+            pad = DemoPinPad(lambda: accepted.append(True))
+            pad.entry.text = "1111"
+            pad.submit()
+            assert not accepted and pad.status.text
+            pad.entry.text = "1234"
+            pad.submit()
+            assert accepted == [True] and not pad.entry.text
             send = manager.get_screen("send_amount")
             keys = {w.text for w in send.walk() if isinstance(w, ArthActionButton)}
             assert {"0","1","2","3","4","5","6","7","8","9",".","⌫","Review transfer"} <= keys

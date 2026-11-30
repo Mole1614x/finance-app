@@ -3,6 +3,8 @@ from kivy.graphics import Color, RoundedRectangle, Line, Ellipse, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.button import Button
 from kivy.uix.label import Label
+from kivy.uix.textinput import TextInput
+from kivy.uix.gridlayout import GridLayout
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.anchorlayout import AnchorLayout
 from kivymd.uix.label import MDIcon
@@ -317,3 +319,67 @@ def field(hint, password=False, numeric=False):
                 setattr(widget, attr, get_color_from_hex(theme.ink(color) if "line" not in attr else theme.fill(color)))
     theme.observe(widget, recolor)
     return widget
+
+
+class DemoPinInput(TextInput):
+    """Editable masked input shared by the native keypad and physical keyboard."""
+    def insert_text(self, substring, from_undo=False):
+        digits = "".join(c for c in substring if c in "0123456789")
+        remaining = 4 - len(self.text) + len(self.selection_text)
+        return super().insert_text(digits[:max(0, remaining)], from_undo=from_undo)
+
+
+class DemoPinPad(GlassCard):
+    """Explicit demo confirmation; never stores or transmits a real PIN."""
+    def __init__(self, on_confirm, action_text="Confirm PIN", **kwargs):
+        super().__init__(**kwargs)
+        self.on_confirm = on_confirm
+        self.add_widget(label("Demo PIN", 26, "Subtitle1", align="left"))
+        self.entry = DemoPinInput(multiline=False, password=True, hint_text="Enter 4 digits",
+                                  input_type="number", size_hint_y=None, height=dp(52),
+                                  font_size=sp(24), padding=[dp(14), dp(10)],
+                                  background_normal="", background_active="",
+                                  write_tab=False)
+        def recolor():
+            self.entry.background_color = get_color_from_hex(theme.fill(theme.SURFACE))
+            self.entry.foreground_color = get_color_from_hex(theme.ink(theme.INK))
+            self.entry.hint_text_color = get_color_from_hex(theme.ink(theme.SECONDARY_TEXT))
+            self.entry.cursor_color = get_color_from_hex(theme.ink(theme.PRIMARY))
+        theme.observe(self.entry, recolor)
+        self.add_widget(self.entry)
+        self.status = label("", 28, "Caption", theme.ERROR)
+        self.add_widget(self.status)
+        self.confirm = button(action_text, self.submit)
+        self.confirm.disabled = True
+        self.add_widget(self.confirm)
+        self.entry.bind(text=self.changed, on_text_validate=lambda *_: self.submit())
+        keypad = GridLayout(cols=3, spacing=dp(6), size_hint_y=None)
+        keypad.bind(minimum_height=keypad.setter("height"))
+        for value in ("1","2","3","4","5","6","7","8","9","Clear","0","⌫"):
+            keypad.add_widget(button(value, lambda value=value: self.key(value), True, keypad=True))
+        self.add_widget(keypad)
+
+    def changed(self, _, value):
+        self.confirm.disabled = len(value) != 4
+        self.status.text = ""
+
+    def key(self, value):
+        self.entry.focus = False
+        if value == "Clear":
+            self.entry.text = ""
+        elif value == "⌫":
+            self.entry.text = self.entry.text[:-1]
+        elif len(self.entry.text) < 4:
+            self.entry.text += value
+
+    def submit(self):
+        if self.entry.text != "1234":
+            self.status.text = "Enter the sample PIN 1234."
+            return
+        self.reset()
+        self.on_confirm()
+
+    def reset(self, *_):
+        self.entry.focus = False
+        self.entry.text = ""
+        self.status.text = ""

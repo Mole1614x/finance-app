@@ -13,13 +13,13 @@ try:
     from . import theme, onboarding as demo
     from .api import AuthClient, APIError
     from .ui_components import (label, panel, button, field, glass_background,
-                                brand_surface, surface, GlassCard, ArthActionButton)
+                                brand_surface, surface, GlassCard, ArthActionButton, DemoPinPad)
 except ImportError:
     import theme
     import onboarding as demo
     from api import AuthClient, APIError
     from ui_components import (label, panel, button, field, glass_background,
-                               brand_surface, surface, GlassCard, ArthActionButton)
+                               brand_surface, surface, GlassCard, ArthActionButton, DemoPinPad)
 
 
 class IntroButton(ArthActionButton):
@@ -241,45 +241,14 @@ def install_onboarding(manager):
 
     # Reference 7: demo keypad walkthrough, deliberately not a real app/UPI lock.
     pin = make("app_pin")
-    pin.add_widget(Widget(size_hint_y=None, height=dp(64)))
-    pin.add_widget(label("Set Your App PIN", 60, "H3", theme.PRIMARY))
-    pin.add_widget(label("Demo walkthrough only. Enter 1234; never enter your real PIN.", 60))
-    dots = label("○  ○  ○  ○", 60, "H4", theme.PRIMARY)
-    pin.add_widget(dots)
-    pin_value = []
-    pin_message = label("", 44)
+    pin.add_widget(label("Set Your App PIN", 52, "H5", theme.PRIMARY))
+    pin.add_widget(label("Demo walkthrough only. Use 1234, never your real PIN.", 44))
     def finish_pin():
-        if not api.access:
-            go("welcome")
-            return
-        if "".join(pin_value) != "1234":
-            pin_message.text = "Use the sample code 1234."
-            return
-        pin_value.clear()
-        go("permissions")
-    def press_pin(value):
-        if value == "⌫":
-            if pin_value:
-                pin_value.pop()
-        elif value == "✓":
-            finish_pin()
-            return
-        elif len(pin_value) < 4:
-            pin_value.append(value)
-        dots.text = "  ".join("●" if i < len(pin_value) else "○" for i in range(4))
-        pin_message.text = ""
-    keys = GridLayout(cols=3, spacing=dp(10), size_hint_y=None)
-    keys.bind(minimum_height=keys.setter("height"))
-    for value in ("1","2","3","4","5","6","7","8","9","⌫","0","✓"):
-        keys.add_widget(button(value, lambda value=value: press_pin(value), True, keypad=True))
-    pin.add_widget(GlassCard(keys))
-    pin.add_widget(pin_message)
-    pin.add_widget(button("Skip demo PIN", lambda: go("permissions") if api.access else go("welcome"), True))
-    def clear_pin(*_):
-        pin_value.clear()
-        dots.text = "○  ○  ○  ○"
-        pin_message.text = ""
-    manager.get_screen("app_pin").bind(on_leave=clear_pin)
+        go("permissions") if api.access else go("welcome")
+    pin_pad = DemoPinPad(finish_pin, "Confirm PIN")
+    pin.add_widget(pin_pad)
+    pin.add_widget(button("Skip demo PIN", finish_pin, True))
+    manager.get_screen("app_pin").bind(on_leave=pin_pad.reset)
 
     # Reference 8: explicit permission preferences; unsupported permissions are disabled.
     permissions = make("permissions")
