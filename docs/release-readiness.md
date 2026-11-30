@@ -14,7 +14,7 @@ Stop Compose with `docker compose down` to keep its volumes. Follow the [migrati
 | --- | --- |
 | Backend routes, ownership and payment ledger | `python -m pytest backend/tests` in the backend Python 3.11 environment |
 | PostgreSQL migration, Redis worker and Compose startup | PostgreSQL/Redis and Compose jobs in the Foundation checks workflow |
-| Focused mobile regressions | `python -m unittest -v mobile.test_qr_gallery mobile.test_expense_calendar mobile.test_transparency` in the mobile environment |
+| Focused mobile regressions | `python -m unittest -v mobile.test_qr_gallery mobile.test_expense_calendar mobile.test_transparency mobile.test_feature_api` in the mobile environment |
 | Native navigation | `python -m mobile.smoke` with a graphical display |
 | Model evaluation on synthetic data | `python -m scripts.evaluate_anomaly_model` in the backend environment |
 | Light, dark and reduced-transparency views | Capture running app screenshots at representative mobile sizes and check text, inputs, navigation and scrolling |
@@ -32,9 +32,13 @@ The roadmap PRs landed in increments. Verify the features below on the release c
 | 27 | Shared expense and settlement calculations | Groups, native screens and ledger-backed settlement |
 | 28 | Expense calendar and day-level history | Remaining budgeting, category, goals, net worth and report features |
 | 29 | Recurrence calculations and occurrence keys | Persistent schedules, worker execution, subscriptions and AutoPay |
-| 30 | Filtered natural-language transaction search API | Native search, category comparisons and remaining ML and OCR expansions |
-| 31 | Active session listing and revocation APIs | Native session management, app lock, biometrics and privacy workflows |
-| 32 | Simulated invoice preview API | Merchant accounts, saved invoices, refunds, dashboards and reconciliation |
+| 30 | Filtered natural-language transaction search API | Category comparisons and remaining ML and OCR expansions; native search added in feature discovery follow-up |
+| 31 | Active session listing and revocation APIs | App lock, biometrics and privacy workflows; native session management added in feature discovery follow-up |
+| 32 | Simulated invoice preview API | Merchant accounts, saved invoices, refunds, dashboards and reconciliation; native preview form added in feature discovery follow-up |
 | 33 | Reduced-transparency preference | Remaining UX, accessibility, localization and screenshot verification |
 
 A successful run of the focused mobile checks covers file handling, date boundaries and opacity state. The full runtime checks above cover native rendering, database behavior and packaging. This PR does not publish a release tag or an APK.
+
+## Finding the implemented features
+
+Home → Explore ARTH offers Expense calendar, AI assistant, Smart search and All features. All features includes invoice preview (read-only, no saved invoices), session management, QR/gallery scanner, budgeting, savings, risk review, accounts, offers and rewards. The scanner's image chooser is now above the camera preview. Profile and Settings also link to Active sessions. Backend restart may be required after pulling the latest main. Split bills, group settlement and scheduling are not presented as operational modules because only calculation primitives exist. Native and full backend verification remains pending.
