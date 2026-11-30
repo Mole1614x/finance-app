@@ -17,7 +17,7 @@ def run():
             required = {"splash", "intro_1", "intro_2", "intro_3", "welcome", "signin", "signup", "phone", "otp", "app_pin", "permissions",
                         "home", "menu", "accounts", "send", "receive", "scan",
                         "transactions", "transaction_receipt", "services",
-                        "promotions", "analytics", "savings", "assistant", "payment_pin", "send_amount", "payment_ids", "add_bank", "service_providers", "service_product", "service_details", "service_bill", "service_confirm", "service_processing", "service_success", "service_failed"}
+                        "promotions", "analytics", "savings", "assistant", "payment_pin", "send_amount", "payment_ids", "add_bank", "service_providers", "service_product", "service_details", "service_bill", "service_confirm", "service_processing", "service_success", "service_failed", "personal_info", "rewards"}
             assert required <= set(manager.screen_names)
             assert gradient("header").size == (192,192)
             assert gradient("button").size == (192,192)
