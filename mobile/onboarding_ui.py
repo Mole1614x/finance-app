@@ -101,7 +101,7 @@ def install_onboarding(manager):
     slides = (
         ("intro_1", "Send Money\nin Seconds", "Transfer simulated money to an ARTH demo ID or contact.", "#3730A3", "intro_2", "Next"),
         ("intro_2", "Scan & Pay\nAnywhere", "Scan ARTH demo QR codes or enter a decoded identifier.", "#4338CA", "intro_3", "Next"),
-        ("intro_3", "Review Every\nPayment", "Confirm the recipient and amount before sending simulated funds.", "#4F40E6", "phone", "Get Started"),
+        ("intro_3", "Review Every\nPayment", "Review the recipient and amount before confirming a demo payment.", "#4F40E6", "phone", "Get Started"),
     )
     for index, (name, title, description, color, target, cta) in enumerate(slides):
         body = full_screen(name, color)
@@ -258,7 +258,8 @@ def install_onboarding(manager):
 
     # Reference 7: demo keypad walkthrough, deliberately not a real app/UPI lock.
     pin = make("app_pin")
-    pin.add_widget(label("Set Your App PIN", 52, "H5", theme.PRIMARY))
+    pin.add_widget(Widget(size_hint_y=None, height=dp(44)))
+    pin.add_widget(label("Set Your App PIN", 62, "H3", theme.PRIMARY))
     pin.add_widget(label("Demo walkthrough only. Use 1234, never your real PIN.", 44))
     def finish_pin():
         go("permissions") if api.access else go("welcome")
