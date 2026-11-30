@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import time
 from functools import lru_cache
@@ -43,6 +44,31 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(254), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(512))
     display_name: Mapped[str] = mapped_column(String(80), default="Demo user")
+
+# Fictional, local-network payment aliases, not verified real phone numbers.
+DEMO_RECIPIENTS = {
+    "9000000001": ("arth-demo-recipient-1@example.com", "Demo Receiver One"),
+    "9000000002": ("arth-demo-recipient-2@example.com", "Demo Receiver Two"),
+}
+
+class DemoPhone(Base):
+    __tablename__ = "demo_phones"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    phone: Mapped[str] = mapped_column(String(10), unique=True, nullable=False)
+
+def normalize_demo_phone(value):
+    value = value.strip()
+    if value.startswith("+91"):
+        value = value[3:].strip()
+    if not re.fullmatch(r"90000000[0-9]{2}", value):
+        fail(400, "Use a fictional demo number from 9000000000 to 9000000099 only.")
+    return value
+
+def claimable_phone(value):
+    phone = normalize_demo_phone(value)
+    if phone in DEMO_RECIPIENTS:
+        fail(409, "This number is reserved for a built-in demo recipient.")
+    return phone
 
 class Challenge(Base):
     __tablename__ = "auth_challenges"
@@ -90,6 +116,7 @@ def fail(status, detail):
 class Credentials(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=8, max_length=128)
+    demo_phone: str | None = Field(default=None, max_length=20)
 
 class Ticket(BaseModel):
     challenge_id: str = Field(min_length=30, max_length=64)
@@ -118,14 +145,21 @@ def issue_challenge(db, user):
 
 @router.post("/register", status_code=201)
 def register(data: Credentials, db: Session = Depends(get_db)):
-    user = User(id=str(uuid4()), email=demo_email(data.email), password_hash=hasher.hash(data.password))
+    email = demo_email(data.email)
+    if email in {entry[0] for entry in DEMO_RECIPIENTS.values()}:
+        fail(409, "This email is reserved for a built-in demo recipient.")
+    phone = claimable_phone(data.demo_phone) if data.demo_phone is not None else None
+    user = User(id=str(uuid4()), email=email, password_hash=hasher.hash(data.password))
     db.add(user)
     try:
         db.flush()
+        if phone:
+            db.add(DemoPhone(user_id=user.id, phone=phone))
+            db.flush()
         return issue_challenge(db, user)
     except IntegrityError:
         db.rollback()
-        fail(409, "Demo account already exists.")
+        fail(409, "Demo email or payment number already exists.")
 
 @router.post("/login")
 def login(data: Credentials, db: Session = Depends(get_db)):
@@ -221,6 +255,33 @@ def logout(session: LoginSession = Depends(active_session), db: Session = Depend
 def me(session: LoginSession = Depends(active_session), db: Session = Depends(get_db)):
     user = db.get(User, session.user_id)
     return {"id": user.id, "email": user.email, "display_name": user.display_name, "mode": "demo"}
+
+class PhoneClaim(BaseModel):
+    phone: str = Field(min_length=1, max_length=20)
+
+@router.get("/demo-phone")
+def my_demo_phone(session: LoginSession = Depends(active_session), db: Session = Depends(get_db)):
+    alias = db.get(DemoPhone, session.user_id)
+    return {"phone": alias.phone if alias else None, "simulated": True}
+
+@router.post("/demo-phone")
+def claim_demo_phone(data: PhoneClaim, session: LoginSession = Depends(active_session), db: Session = Depends(get_db)):
+    phone = claimable_phone(data.phone)
+    alias = db.get(DemoPhone, session.user_id)
+    if alias:
+        if alias.phone != phone:
+            fail(409, "Your demo payment number is already assigned and cannot be changed.")
+        return {"phone": alias.phone, "simulated": True}
+    db.add(DemoPhone(user_id=session.user_id, phone=phone))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.get(DemoPhone, session.user_id)
+        if existing and existing.phone == phone:
+            return {"phone": phone, "simulated": True}
+        fail(409, "Demo payment number already assigned.")
+    return {"phone": phone, "simulated": True}
 
 @router.patch("/me")
 def profile(data: Profile, session: LoginSession = Depends(active_session), db: Session = Depends(get_db)):
