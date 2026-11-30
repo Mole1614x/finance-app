@@ -8,6 +8,8 @@ from kivy.metrics import dp
 from kivy.uix.widget import Widget
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.gridlayout import GridLayout
+from kivy.uix.filechooser import FileChooserListView
+from kivy.uix.popup import Popup
 from kivy.core.clipboard import Clipboard
 try:
     from .onboarding_ui import label, button, field
@@ -15,6 +17,7 @@ try:
     from .payment_data import parse_amount, parse_identifier, parse_recipient
     from .pending_payment import PendingStore
     from .camera_ui import DemoScanner
+    from .qr_decode import decode_gallery_file
     from .ui_components import success_badge, ActionRow, GlassCard, brand_surface, DemoPinPad
 except ImportError:
     from onboarding_ui import label, button, field
@@ -22,6 +25,7 @@ except ImportError:
     from payment_data import parse_amount, parse_identifier, parse_recipient
     from pending_payment import PendingStore
     from camera_ui import DemoScanner
+    from qr_decode import decode_gallery_file
     from ui_components import success_badge, ActionRow, GlassCard, brand_surface, DemoPinPad
 
 class QRDisplay(Widget):
@@ -333,7 +337,7 @@ def install_payment_screens(manager, make, nav, go, run):
     nav(outer)
 
     scan, outer, body = make("scan", "Scan QR code")
-    body.add_widget(label("Scan an ARTH demo QR locally or paste its decoded text. Camera access is optional.", 100))
+    body.add_widget(label("Scan an ARTH demo QR with the camera, choose an image, or paste its decoded text.", 100))
     payload = field("Decoded QR text")
     scan_status = label("", 60)
     body.add_widget(GlassCard(payload))
@@ -365,6 +369,37 @@ def install_payment_screens(manager, make, nav, go, run):
     body.add_widget(button("Start camera", start_optional_camera))
     body.add_widget(button("Enable optional camera", enable_optional_camera, True))
     body.add_widget(button("Stop camera", scanner.stop, True))
+
+    def choose_qr_image():
+        from pathlib import Path
+
+        chooser = FileChooserListView(
+            path=str(Path.home()),
+            filters=[lambda _, name: Path(name).suffix.lower() in {".png", ".jpg", ".jpeg"}],
+        )
+        actions = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(8))
+        content = BoxLayout(orientation="vertical", spacing=dp(8))
+        content.add_widget(chooser)
+        content.add_widget(actions)
+        popup = Popup(title="Choose a QR image", content=content, size_hint=(.94, .85))
+
+        def read_selection():
+            if not chooser.selection:
+                return
+            path = chooser.selection[0]
+            scanner.stop()
+            payload.text = ""
+            popup.dismiss()
+            run(lambda: decode_gallery_file(path), scanned, scan_status)
+
+        open_image = button("Read QR", read_selection)
+        open_image.disabled = True
+        chooser.bind(selection=lambda _, selected: setattr(open_image, "disabled", not selected))
+        actions.add_widget(button("Cancel", popup.dismiss, True))
+        actions.add_widget(open_image)
+        popup.open()
+
+    body.add_widget(button("Choose QR image", choose_qr_image, True))
     scan.bind(on_pre_leave=lambda *_: scanner.stop())
     body.add_widget(button("Use QR identifier", use_payload))
     body.add_widget(button("Back", lambda: go("home"), True))
