@@ -23,6 +23,17 @@ def run():
             assert gradient("button").size == (192,192)
             home = manager.get_screen("home")
             assert len([w for w in home.walk() if isinstance(w, PaymentTile)]) >= 15
+            from kivy.uix.scrollview import ScrollView
+            home_outer = home.children[0]
+            strip = next(w for w in home_outer.children if getattr(w, "arth_feature_strip", False))
+            scroll = next(w for w in home_outer.children if isinstance(w, ScrollView))
+            assert strip.parent is home_outer and scroll.parent is home_outer
+            assert home_outer.children.index(strip) > home_outer.children.index(scroll)
+            assert strip.size_hint_y is None and strip.height > 0
+            assert {"expense_calendar", "assistant", "smart_search", "feature_hub"} <= {
+                getattr(w, "arth_target", None) for w in strip.walk()
+            }
+            assert app.title == "ARTH | Feature navigation v2"
             targets = {getattr(w, "arth_target", None) for w in home.walk()}
             assert {"expense_calendar", "assistant", "smart_search", "feature_hub"} <= targets
             hub_targets = {getattr(w, "arth_target", None) for w in manager.get_screen("feature_hub").walk()}
