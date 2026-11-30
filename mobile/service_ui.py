@@ -14,7 +14,13 @@ except ImportError:
 
 def install_service_screens(manager, make, nav, go, run):
     screen, outer, body = make("services", "Bills and recharge")
-    body.add_widget(label("Fictional providers only. No real bills, phone numbers or customer IDs.", 80))
+    body.add_widget(label("Fictional providers only. No real bills, phone numbers or customer IDs.", 56))
+    from kivy.uix.spinner import Spinner
+    category_filter = Spinner(text="All categories", values=["All categories"], size_hint_y=None, height=dp(48))
+    category_filter.background_normal = ""
+    category_filter.background_color = (.31,.25,.90,1)
+    body.add_widget(GlassCard(category_filter))
+    products = []
     catalog_box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
     catalog_box.bind(minimum_height=catalog_box.setter("height"))
     body.add_widget(catalog_box)
@@ -69,9 +75,11 @@ def install_service_screens(manager, make, nav, go, run):
     confirm_body.add_widget(label("A network error may mean the purchase completed. Do not discard an uncertain reference.", 80))
     confirm_body.add_widget(button("Discard reference", discard, True))
 
-    def show(data):
+    def render_catalog(*_):
         catalog_box.clear_widgets()
-        for product in data["items"]:
+        for product in products:
+            if category_filter.text != "All categories" and product["category"] != category_filter.text:
+                continue
             text = product["category"] + " | " + inr(product["amount_minor"])
             if product["kind"] == "bill":
                 text += " | " + ("Paid" if product["paid"] else "Due " + product["due_date"])
@@ -80,7 +88,15 @@ def install_service_screens(manager, make, nav, go, run):
             if not product["paid"]:
                 card.add_widget(button("Review purchase", lambda p=product: prepare(p), True))
             catalog_box.add_widget(card)
+    def show(data):
+        products[:] = data["items"]
+        category_filter.values = ["All categories"] + sorted({p["category"] for p in products})
+        if category_filter.text not in category_filter.values:
+            category_filter.text = "All categories"
+        render_catalog()
+    category_filter.bind(text=render_catalog)
     def load():
+        products.clear()
         catalog_box.clear_widgets()
         run(manager.auth_client.service_catalog, show, status)
     screen.bind(on_pre_enter=lambda *_: load())
