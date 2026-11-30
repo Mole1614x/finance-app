@@ -209,32 +209,33 @@ def install_service_screens(manager, make, nav, go, run):
     body.add_widget(button("Back", lambda: go("services"), True))
     nav(outer)
 
-    rewards, outer, body = make("promotions", "Rewards and offers")
-    earned = label("", 80, "H5")
-    offer = label("", 100)
+    offers, offer_outer, offer_body = make("promotions", "Offers & rewards")
+    rewards, reward_outer, reward_body = make("rewards", "Offers & rewards")
+    def tabs(body, active):
+        row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
+        row.add_widget(button("Offers", lambda: go("promotions"), active != "offers"))
+        row.add_widget(button("Rewards", lambda: go("rewards"), active != "rewards"))
+        body.add_widget(GlassCard(row))
+    tabs(offer_body, "offers")
+    tabs(reward_body, "rewards")
+    offer = label("", 92, "H6", align="left")
+    offer_status = label("", 52)
+    offer_body.add_widget(GlassCard(label("Demo cashback offer", 34, "Caption", theme.PRIMARY, align="left"), offer))
+    offer_body.add_widget(offer_status)
+    def load_offer():
+        offer.text = ""
+        run(manager.auth_client.rewards, lambda data: setattr(offer, "text", data["offer"]), offer_status)
+    offers.bind(on_pre_enter=lambda *_: load_offer())
+    offer_body.add_widget(button("Refresh", load_offer, True))
+    nav(offer_outer)
+    earned = label("", 100, "H4")
     reward_status = label("", 60)
-    tabs = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
-    offers_card = GlassCard(offer)
-    rewards_card = GlassCard(earned)
-    content = BoxLayout(orientation="vertical", size_hint_y=None)
-    content.bind(minimum_height=content.setter("height"))
-    def select_tab(card):
-        content.clear_widgets()
-        content.add_widget(card)
-        theme.refresh(card)
-    tabs.add_widget(button("Offers", lambda: select_tab(offers_card), True))
-    tabs.add_widget(button("Rewards", lambda: select_tab(rewards_card), True))
-    body.add_widget(GlassCard(tabs))
-    body.add_widget(content)
-    select_tab(offers_card)
-    body.add_widget(reward_status)
-    def show_rewards(data):
-        earned.text = "Lifetime demo cashback: " + inr(data["earned_minor"])
-        offer.text = data["offer"] + "\nCredited to checking; no separate redeemable balance."
+    reward_body.add_widget(GlassCard(label("Lifetime demo cashback", 36, "Caption"), earned,
+                                    label("Credited to checking. No scratch cards or redeemable balance.", 58)))
+    reward_body.add_widget(reward_status)
     def load_rewards():
-        earned.text = offer.text = ""
-        run(manager.auth_client.rewards, show_rewards, reward_status)
+        earned.text = ""
+        run(manager.auth_client.rewards, lambda data: setattr(earned, "text", inr(data["earned_minor"])), reward_status)
     rewards.bind(on_pre_enter=lambda *_: load_rewards())
-    body.add_widget(button("Refresh", load_rewards, True))
-    body.add_widget(button("Back home", lambda: go("home"), True))
-    nav(outer)
+    reward_body.add_widget(button("Refresh", load_rewards, True))
+    nav(reward_outer)
