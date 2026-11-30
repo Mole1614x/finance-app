@@ -28,7 +28,7 @@ def gradient(kind):
         y = j/(n-1)
         for i in range(n):
             x = i/(n-1)
-            if kind == "glass":
+            if kind in ("glass", "glass_dark"):
                 # Soft, pre-blurred colour pools; no GPU backdrop sampling.
                 c = mix((248,250,255), (229,235,255), y)
                 blue = max(0., 1.-hypot((x-.08)*1.25,(y-.86)*1.7))**2
@@ -37,6 +37,9 @@ def gradient(kind):
                 c = mix(c, (173,190,255), blue*.65)
                 c = mix(c, (223,190,250), lilac*.62)
                 c = mix(c, (178,240,235), cyan*.48)
+                if kind == "glass_dark":
+                    c = mix((14,22,39), (42,39,80), blue*.68 + lilac*.32)
+                    c = mix(c, (24,58,70), cyan*.4)
             elif kind == "header":
                 # White outside layered curved cyan, indigo and magenta shapes.
                 r = hypot((x-.18)/1.05, (y-.99)/.94)
@@ -49,9 +52,7 @@ def gradient(kind):
                 else:
                     c = (255,255,255)
             else:
-                c = mix((76,85,249),(27,14,250),x)
-                accent = max(0.,1.-hypot((x-.96)*3.2,(y-.92)*1.25))
-                c = mix(c,(221,34,232),accent*.93)
+                c = mix((79,64,230), (124,50,236), 1-y)
             buf.extend((*c,255))
     tex = Texture.create(size=(n,n), colorfmt="rgba")
     tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
