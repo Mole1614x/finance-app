@@ -131,7 +131,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
         row.bind(pos=sync, size=sync)
         active = outer.parent.name
         surface(row, theme.NAV, 20)
-        groups = {"home": {"home"}, "payments": {"payments", "send", "scan", "receive", "services"},
+        groups = {"home": {"home"}, "payments": {"payments", "send", "send_amount", "scan", "receive", "services"},
                   "transactions": {"transactions", "transaction_receipt"},
                   "profile": {"profile", "menu", "settings", "accounts"}}
         for name, title, icon in (("home", "Home", "home-outline"), ("payments", "Pay", "swap-horizontal"), ("scan", "Scan", "qrcode-scan"),
@@ -234,7 +234,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
                         ("accounts", "Bank accounts / My Cards"), ("promotions", "Promotions"),
                         ("savings", "Savings"), ("analytics", "Financial insights"), ("notifications", "Alerts"), ("settings", "Settings"), ("profile", "Profile")):
         body.add_widget(button(title, lambda target=name: go(target), True))
-    body.add_widget(button("Sign out", sign_out))
+    body.add_widget(button("Logout", lambda: go("logout_confirm")))
 
     profile, outer, body = make("profile", "Profile")
     body.add_widget(GlassCard(label("Your profile", 48, "H5", theme.PRIMARY), profile_name))
@@ -264,8 +264,18 @@ def install_dashboard(manager: ScreenManager, sign_out):
     body.add_widget(button("Save profile", save))
     for target, title, icon in (("accounts","Bank accounts","bank-outline"), ("receive","ARTH payment ID","qrcode"), ("settings","Appearance & security","cog-outline"), ("notifications","Notifications","bell-outline")):
         body.add_widget(GlassCard(ActionRow(title, icon, lambda target=target: go(target))))
-    body.add_widget(button("Sign out", sign_out, True))
+    body.add_widget(GlassCard(ActionRow("Help & support", "help-circle-outline", lambda: go("help"))))
+    body.add_widget(button("Logout", lambda: go("logout_confirm")))
     nav(outer)
+
+    _, _, help_body = make("help", "Help & support")
+    help_body.add_widget(GlassCard(label("Payment pending?", 36, "H6", align="left"), label("Open Send money and recover the existing reference. Do not create a second payment for an uncertain result.", 92, align="left")))
+    help_body.add_widget(GlassCard(label("Transaction status", 36, "H6", align="left"), label("History shows completed demo transactions. ARTH does not move real funds.", 72, align="left")))
+    help_body.add_widget(button("Back to profile", lambda: go("profile"), True))
+    _, _, logout_body = make("logout_confirm", "Logout")
+    logout_body.add_widget(GlassCard(label("Are you sure you want to logout?", 104, "H5")))
+    logout_body.add_widget(button("Logout", sign_out))
+    logout_body.add_widget(button("Cancel", lambda: go("profile"), True))
 
     accounts_screen, outer, body = make("accounts", "Demo bank accounts")
     body.add_widget(label("Simulated accounts only. No real bank linking.", 72))
