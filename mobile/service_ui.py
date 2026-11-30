@@ -242,9 +242,32 @@ def install_service_screens(manager, make, nav, go, run):
     reward_body.add_widget(GlassCard(label("Lifetime demo cashback", 36, "Caption"), earned,
                                     label("Credited to checking. No scratch cards or redeemable balance.", 58)))
     reward_body.add_widget(reward_status)
+    reward_tiles = GridLayout(cols=2, spacing=dp(10), size_hint_y=None)
+    reward_tiles.bind(minimum_height=reward_tiles.setter("height"))
+    reward_body.add_widget(label("Earned rewards", 34, "H6", align="left"))
+    reward_body.add_widget(reward_tiles)
+    _, reward_detail_outer, reward_detail_body = make("reward_detail", "Reward details")
+    reward_detail = label("", 112, "H5")
+    reward_detail_body.add_widget(GlassCard(reward_detail))
+    reward_detail_body.add_widget(button("Back to rewards", lambda: go("rewards"), True))
+    nav(reward_detail_outer)
+    def open_reward(item):
+        reward_detail.text = "Cashback credited\n" + inr(item["cashback_minor"]) + "\n" + item["provider"]
+        go("reward_detail")
+    def show_reward_orders(data):
+        reward_tiles.clear_widgets()
+        for item in data["items"]:
+            if item["cashback_minor"] > 0:
+                reward_tiles.add_widget(GlassCard(PaymentTile(inr(item["cashback_minor"]), "gift-outline", lambda item=item: open_reward(item), branded=True)))
+        if not reward_tiles.children:
+            reward_tiles.add_widget(GlassCard(label("No earned rewards yet.", 72, "Caption")))
     def load_rewards():
         earned.text = ""
-        run(manager.auth_client.rewards, lambda data: setattr(earned, "text", inr(data["earned_minor"])), reward_status)
+        reward_tiles.clear_widgets()
+        def loaded(data):
+            earned.text = inr(data["earned_minor"])
+            run(manager.auth_client.service_orders, show_reward_orders, reward_status)
+        run(manager.auth_client.rewards, loaded, reward_status)
     rewards.bind(on_pre_enter=lambda *_: load_rewards())
     reward_body.add_widget(button("Refresh", load_rewards, True))
     nav(reward_outer)
