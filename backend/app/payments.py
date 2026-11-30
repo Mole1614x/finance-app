@@ -5,9 +5,9 @@ from uuid import uuid4
 import qrcode
 from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, Field
-from sqlalchemy import ForeignKey, String, select
+from sqlalchemy import ForeignKey, String, select, func
 from sqlalchemy.orm import Mapped, Session, mapped_column
-from backend.app.auth import Base, LoginSession, active_session, get_db, fail
+from backend.app.auth import Base, LoginSession, User, DemoPhone, normalize_demo_phone, active_session, get_db, fail
 from backend.app.ledger import Account, Journal, MAX_AMOUNT, lock_owner, post_pair
 
 router = APIRouter(prefix="/api/v1/payments", tags=["demo payments"])
@@ -95,6 +95,35 @@ def resolve(data: Recipient, session: LoginSession = Depends(active_session), db
         fail(400, "Cannot pay your own identifier.")
     # No real identity or private profile information is exposed.
     return {"payment_id": data.payment_id, "simulated": True}
+
+class PhoneRecipient(BaseModel):
+    phone: str = Field(min_length=1, max_length=20)
+
+@router.post("/resolve-phone")
+def resolve_phone(data: PhoneRecipient, session: LoginSession = Depends(active_session), db: Session = Depends(get_db)):
+    phone = normalize_demo_phone(data.phone)
+    alias = db.scalar(select(DemoPhone).where(DemoPhone.phone == phone))
+    if not alias:
+        fail(404, "Demo recipient not found.")
+    if alias.user_id == session.user_id:
+        fail(400, "Cannot pay your own number.")
+    account = account_for(db, alias.user_id)
+    if not account:
+        fail(404, "Demo recipient has not initialized accounts.")
+    return {"payment_id": PREFIX + account.id, "display_name": db.get(User, alias.user_id).display_name,
+            "phone": phone, "simulated": True}
+
+@router.get("/recent-contacts")
+def recent_contacts(session: LoginSession = Depends(active_session), db: Session = Depends(get_db)):
+    last_paid = func.max(Journal.created_at)
+    rows = db.execute(select(DemoPhone.phone, User.display_name)
+        .join(User, User.id == DemoPhone.user_id)
+        .join(Payment, Payment.recipient_id == User.id)
+        .join(Journal, Journal.id == Payment.journal_id)
+        .where(Payment.sender_id == session.user_id)
+        .group_by(DemoPhone.phone, User.display_name)
+        .order_by(last_paid.desc(), DemoPhone.phone).limit(5)).all()
+    return {"contacts": [{"phone": phone, "display_name": name} for phone, name in rows], "simulated": True}
 
 @router.post("/send")
 def send(data: Send, idempotency_key: str = Header(min_length=8, max_length=96),
