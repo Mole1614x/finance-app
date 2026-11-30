@@ -24,3 +24,6 @@ MAX_CONTENT = 420
 SOFT_BLUE = "#EAF0FF"
 INK = "#19243A"
 SUBTLE = "#F7F9FD"
+
+# Deeper, calmer accent for everyday interactions; original brand gradient retained.
+ACTION = "#305AC7"
