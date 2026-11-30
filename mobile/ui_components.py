@@ -253,20 +253,53 @@ def title_band(text):
     box.add_widget(label(text, 48, "H6", theme.INK, align="left"))
     return box
 
-def success_badge():
+def success_badge(failed=False):
     box = BoxLayout(size_hint_y=None, height=dp(138))
     with box.canvas.before:
-        Color(*get_color_from_hex(theme.SUCCESS))
+        Color(*get_color_from_hex("#F3A6A6" if failed else "#8BCFA4"))
         circle = Ellipse(size=(dp(100),dp(100)))
-        Color(1,1,1,1)
+        Color(*get_color_from_hex(theme.ERROR if failed else theme.SUCCESS))
         check = Line(width=dp(3.5), cap="round", joint="round")
+        cross = Line(width=dp(3.5), cap="round")
     def sync(*_):
         x,y = box.center
         circle.pos = (x-dp(50),y-dp(50))
-        check.points = [x-dp(23),y,x-dp(6),y-dp(15),x+dp(24),y+dp(20)]
+        if failed:
+            check.points = [x-dp(15),y-dp(15),x+dp(15),y+dp(15)]
+            cross.points = [x-dp(15),y+dp(15),x+dp(15),y-dp(15)]
+        else:
+            check.points = [x-dp(23),y,x-dp(6),y-dp(15),x+dp(24),y+dp(20)]
     box.bind(pos=sync,size=sync)
     sync()
     return box
+
+class TransactionRow(ButtonBehavior, BoxLayout):
+    """Reference-style avatar, counterparty, time and signed amount."""
+    def __init__(self, data, callback, **kwargs):
+        try:
+            from .transaction_data import NAMES, time_label
+            from .dashboard_data import inr
+        except ImportError:
+            from transaction_data import NAMES, time_label
+            from dashboard_data import inr
+        super().__init__(size_hint_y=None, height=dp(68), spacing=dp(8), padding=[dp(4),dp(4)], **kwargs)
+        kind = data["kind"]
+        name = data.get("counterparty_name") or NAMES.get(kind, "Transaction")
+        avatar = fixed_text(name[:1].upper(), 18, theme.PRIMARY, True, "center", size_hint_x=None, width=dp(44))
+        surface(avatar, theme.SOFT_BLUE, 12)
+        self.add_widget(avatar)
+        details = BoxLayout(orientation="vertical")
+        details.add_widget(fixed_text(name, 14, theme.INK, True))
+        details.add_widget(fixed_text(time_label(data["created_at"]), 11, theme.SECONDARY_TEXT))
+        self.add_widget(details)
+        incoming = kind in {"received", "opening", "reward"}
+        outgoing = kind in {"sent", "service"}
+        prefix = "+" if incoming else "−" if outgoing else ""
+        self.add_widget(fixed_text(prefix + inr(abs(data["amount_minor"])), 13,
+                                   theme.SUCCESS if incoming else theme.INK, True, "right",
+                                   size_hint_x=None, width=dp(96)))
+        self.bind(on_release=lambda *_: callback())
+
 
 def button(text, callback, flat=False, **kwargs):
     return ArthActionButton(text, callback, flat, **kwargs)
