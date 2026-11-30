@@ -100,7 +100,7 @@ def summary_for(db, owner, month, *, current=None, include_ml=False):
     daily = [0]*days
     expenses = []
     for raw in result:
-        row = render(raw, owner)
+        row = render(raw, owner, db)
         kind, change = row["kind"], row["balance_change_minor"]
         index = (row["created_at"] - start)//86400
         daily[index] += change
