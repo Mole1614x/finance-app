@@ -323,7 +323,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
         run(manager.auth_client.profile, lambda data: setattr(display_name, "text", data["display_name"]), overview_status)
     profile_overview.bind(on_pre_enter=lambda *_: load_profile())
     body.add_widget(GlassCard(ActionRow("Personal info", "account-circle-outline", lambda: go("personal_info"))))
-    for target, title, icon in (("accounts","Bank accounts","bank-outline"), ("payment_ids","ARTH payment IDs","qrcode"), ("settings","Appearance & security","cog-outline"), ("notifications","Notifications","bell-outline")):
+    for target, title, icon in (("accounts","Bank accounts","bank-outline"), ("payment_id_settings","Payment ID settings","qrcode"), ("settings","Appearance & security","cog-outline")):
         body.add_widget(GlassCard(ActionRow(title, icon, lambda target=target: go(target))))
     body.add_widget(GlassCard(ActionRow("Security settings", "shield-lock-outline", lambda: go("security_settings"))))
     body.add_widget(GlassCard(ActionRow("Notification settings", "bell-cog-outline", lambda: go("notification_settings"))))
@@ -339,8 +339,10 @@ def install_dashboard(manager: ScreenManager, sign_out):
     help_body.add_widget(button("Back to profile", lambda: go("profile"), True))
     _, _, logout_body = make("logout_confirm", "Logout")
     logout_body.add_widget(GlassCard(label("Are you sure you want to logout?", 104, "H5")))
-    logout_body.add_widget(button("Logout", sign_out))
-    logout_body.add_widget(button("Cancel", lambda: go("profile"), True))
+    logout_actions = BoxLayout(size_hint_y=None, height=dp(54), spacing=dp(10))
+    logout_actions.add_widget(button("Cancel", lambda: go("profile"), True))
+    logout_actions.add_widget(button("Logout", sign_out))
+    logout_body.add_widget(logout_actions)
 
     accounts_screen, outer, body = make("accounts", "Demo bank accounts")
     body.add_widget(label("Simulated accounts only. No real bank linking.", 72))
@@ -367,8 +369,19 @@ def install_dashboard(manager: ScreenManager, sign_out):
 
     _, bank_outer, bank_body = make("add_bank", "Add bank account")
     bank_body.add_widget(label("Only the local ARTH simulated bank is available.", 64))
-    bank_body.add_widget(GlassCard(label("ARTH Demo Bank", 44, "H5"),
-                                    label("Creates checking and savings accounts once. No real bank linking.", 68)))
+    bank_search = field("Search available demo bank")
+    bank_body.add_widget(GlassCard(bank_search))
+    bank_listing = BoxLayout(orientation="vertical", size_hint_y=None)
+    bank_listing.bind(minimum_height=bank_listing.setter("height"))
+    bank_body.add_widget(bank_listing)
+    def filter_bank(*_):
+        bank_listing.clear_widgets()
+        if bank_search.text.strip().casefold() in "arth demo bank":
+            bank_listing.add_widget(GlassCard(ActionRow("ARTH Demo Bank", "bank-outline", lambda: add_bank(), "Checking and savings • demo")))
+        else:
+            bank_listing.add_widget(label("No matching demo bank.", 48))
+    bank_search.bind(text=filter_bank)
+    filter_bank()
     bank_status = label("", 56)
     bank_body.add_widget(bank_status)
     def add_bank():
@@ -425,6 +438,10 @@ def install_dashboard(manager: ScreenManager, sign_out):
         from feature_ui import install_feature_screens
     install_feature_screens(manager, make, nav, go, run, sign_out)
 
+    _, id_settings_outer, id_settings_body = make("payment_id_settings", "Payment ID settings")
+    id_settings_body.add_widget(GlassCard(ActionRow("Manage ARTH payment ID", "qrcode", lambda: go("payment_ids"), "One immutable demo payment ID")))
+    id_settings_body.add_widget(GlassCard(ActionRow("Show my receiving QR", "qrcode-scan", lambda: go("receive"))))
+    nav(id_settings_outer)
     _, security_outer, security_body = make("security_settings", "Security settings")
     security_body.add_widget(GlassCard(ActionRow("Manage active sessions", "devices", lambda: go("active_sessions"))))
     security_body.add_widget(GlassCard(label("App PIN and biometrics", 36, "H6", align="left"),
