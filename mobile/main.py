@@ -78,7 +78,9 @@ class ArthApp(MDApp):
             self.root.stop_demo_camera()
 
     def build(self):
-        self.title = "ARTH"
+        self.title = "ARTH | Feature navigation v2"
+        from kivy.logger import Logger
+        Logger.info("ARTH: Feature navigation v2 - fixed home shortcuts")
         from kivy.utils import platform
         if platform in ("macosx", "linux", "win"):
             Window.size = theme.REFERENCE_SIZE
