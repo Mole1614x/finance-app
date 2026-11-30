@@ -30,13 +30,13 @@ def gradient(kind):
             x = i/(n-1)
             if kind in ("glass", "glass_dark"):
                 # Soft, pre-blurred colour pools; no GPU backdrop sampling.
-                c = mix((248,250,255), (229,235,255), y)
+                c = mix((247,249,253), (235,239,248), y)
                 blue = max(0., 1.-hypot((x-.08)*1.25,(y-.86)*1.7))**2
                 lilac = max(0., 1.-hypot((x-.98)*1.25,(y-.47)*1.6))**2
                 cyan = max(0., 1.-hypot((x-.17)*1.8,(y-.08)*1.7))**2
-                c = mix(c, (173,190,255), blue*.65)
-                c = mix(c, (223,190,250), lilac*.62)
-                c = mix(c, (178,240,235), cyan*.48)
+                c = mix(c, (173,190,255), blue*.24)
+                c = mix(c, (223,190,250), lilac*.18)
+                c = mix(c, (178,240,235), cyan*.15)
                 if kind == "glass_dark":
                     c = mix((14,22,39), (42,39,80), blue*.68 + lilac*.32)
                     c = mix(c, (24,58,70), cyan*.4)
@@ -52,7 +52,7 @@ def gradient(kind):
                 else:
                     c = (255,255,255)
             else:
-                c = mix((79,64,230), (124,50,236), 1-y)
+                c = mix((69,63,221), (115,51,232), 1-y)
             buf.extend((*c,255))
     tex = Texture.create(size=(n,n), colorfmt="rgba")
     tex.blit_buffer(bytes(buf), colorfmt="rgba", bufferfmt="ubyte")
