@@ -13,13 +13,23 @@ try:
     from . import theme, onboarding as demo
     from .api import AuthClient, APIError
     from .ui_components import (label, panel, button, field, glass_background,
-                                brand_surface, surface, GlassCard)
+                                brand_surface, surface, GlassCard, ArthActionButton)
 except ImportError:
     import theme
     import onboarding as demo
     from api import AuthClient, APIError
     from ui_components import (label, panel, button, field, glass_background,
-                               brand_surface, surface, GlassCard)
+                               brand_surface, surface, GlassCard, ArthActionButton)
+
+
+class IntroButton(ArthActionButton):
+    """Outlined glass control on the full-bleed violet introduction."""
+    def sync(self, *_):
+        super().sync()
+        self.shape.texture = None
+        self.tint.rgba = (1,1,1,.20 if self.state == "down" else .07)
+        self.outline_tint.rgba = (1,1,1,.65)
+        self.color = (1,1,1,1)
 
 
 def install_onboarding(manager):
@@ -76,7 +86,7 @@ def install_onboarding(manager):
 
     def outline_next(text, callback):
         # White frosted CTA on the dark violet reference slides.
-        return button(text, callback, True)
+        return IntroButton(text, callback, True)
 
     # Reference 1: branded full-bleed splash.
     splash = full_screen("splash")
