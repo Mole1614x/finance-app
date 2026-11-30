@@ -159,7 +159,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
         chart.update_values(data["cashflow_minor"])
         recent.clear_widgets()
         for item in data["recent_transactions"][:3]:
-            recent.add_widget(ActionRow(row_label(item).split("\n")[0], "history", lambda: go("transactions"), "View demo activity"))
+            recent.add_widget(ActionRow(item.get("counterparty_name") or row_label(item).split("\n")[0], "history", lambda: go("transactions"), row_label(item).split("\n")[0] if item.get("counterparty_name") else row_label(item).split("\n")[-1]))
         if not data["recent_transactions"]:
             recent.add_widget(label("No recent transactions yet.", 40, "Body2", theme.SECONDARY_TEXT, align="left"))
 
@@ -279,7 +279,6 @@ def install_dashboard(manager: ScreenManager, sign_out):
 
     accounts_screen, outer, body = make("accounts", "Demo bank accounts")
     body.add_widget(label("Simulated accounts only. No real bank linking.", 72))
-    account_summary = label("", 100)
     account_status = label("", 48)
     account_cards = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10))
     account_cards.bind(minimum_height=account_cards.setter("height"))
