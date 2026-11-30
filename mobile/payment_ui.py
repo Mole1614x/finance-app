@@ -136,7 +136,9 @@ def install_payment_screens(manager, make, nav, go, run):
     confirm_body.add_widget(confirm_status)
     success, success_outer, success_body = make("payment_success", "Payment successful")
     success_copy = label("", 128, "H6")
-    success_body.add_widget(GlassCard(success_badge(), success_copy))
+    success_body.add_widget(success_badge())
+    success_body.add_widget(label("Payment successful", 48, "H5"))
+    success_body.add_widget(GlassCard(success_copy))
     success_body.add_widget(button("Make another payment", lambda: go("send")))
     success_body.add_widget(button("Copy demo receipt", lambda: Clipboard.copy(success_copy.text) if success_copy.text else None, True))
     success_body.add_widget(button("Done", lambda: go("home"), True))
@@ -219,7 +221,7 @@ def install_payment_screens(manager, make, nav, go, run):
 
     def completed(data, cleared):
         name = draft.get("recipient_name")
-        success_copy.text = "You have successfully sent\n" + inr(data["amount_minor"]) + (" to " + name if name else "") + "\nSimulated transfer.\nReference: " + data["id"]
+        success_copy.text = "Amount paid\n" + inr(data["amount_minor"]) + "\nTo: " + (name or draft["identifier"]) + "\nARTH ID: " + draft["identifier"] + "\nReference: " + data["id"] + "\nSimulated transfer"
         if not cleared:
             success_copy.text += "\nLocal reference retained; check status again before another payment."
         draft.clear()
@@ -284,7 +286,45 @@ def install_payment_screens(manager, make, nav, go, run):
     body.add_widget(button("Back", lambda: go("home"), True))
     nav(outer)
     nav(amount_outer)
-    confirm_body.add_widget(button("Confirm / retry same payment", execute))
+    pin, _, pin_body = make("payment_pin", "Enter demo PIN")
+    pin_body.add_widget(label("Enter PIN", 72, "H3", "#4F40E6"))
+    pin_body.add_widget(label("Demo confirmation only. Use 1234, never your real PIN.", 62))
+    pin_digits = []
+    pin_dots = label("○  ○  ○  ○", 60, "H4")
+    pin_body.add_widget(pin_dots)
+    pin_status = label("", 42)
+    def pin_key(value):
+        if value == "⌫":
+            if pin_digits:
+                pin_digits.pop()
+        elif value == "✓":
+            if "".join(pin_digits) == "1234" and valid():
+                go("payment_confirm")
+                execute()
+                return
+            pin_status.text = "Use the sample PIN 1234."
+        elif len(pin_digits) < 4:
+            pin_digits.append(value)
+        pin_dots.text = "  ".join("●" if i < len(pin_digits) else "○" for i in range(4))
+    pin_keys = GridLayout(cols=3, spacing=dp(10), size_hint_y=None)
+    pin_keys.bind(minimum_height=pin_keys.setter("height"))
+    for value in ("1","2","3","4","5","6","7","8","9","⌫","0","✓"):
+        pin_keys.add_widget(button(value, lambda value=value: pin_key(value), True, keypad=True))
+    pin_body.add_widget(GlassCard(pin_keys))
+    pin_body.add_widget(pin_status)
+    pin_body.add_widget(button("Back to confirmation", lambda: go("payment_confirm"), True))
+    def clear_pin(*_):
+        pin_digits.clear()
+        pin_dots.text = "○  ○  ○  ○"
+        pin_status.text = ""
+    pin.bind(on_leave=clear_pin)
+    def confirm_or_retry():
+        if valid():
+            if draft.get("attempted"):
+                execute()
+            else:
+                go("payment_pin")
+    confirm_body.add_widget(button("Confirm / retry same payment", confirm_or_retry))
     confirm_body.add_widget(button("Check payment status", recover, True))
     confirm_body.add_widget(button("Back", back, True))
     confirm_body.add_widget(label("Cancellation prevents a future send with this key; an already committed payment cannot be reversed.", 80))
@@ -314,7 +354,7 @@ def install_payment_screens(manager, make, nav, go, run):
     body.add_widget(button("Back", lambda: go("home"), True))
     nav(outer)
 
-    scan, outer, body = make("scan", "Pay from QR")
+    scan, outer, body = make("scan", "Scan QR code")
     body.add_widget(label("Scan an ARTH demo QR locally or paste its decoded text. Camera access is optional.", 100))
     payload = field("Decoded QR text")
     scan_status = label("", 60)
@@ -332,9 +372,20 @@ def install_payment_screens(manager, make, nav, go, run):
         scan_status.text = "ARTH identifier detected. Choose Use QR identifier to continue."
     scanner = DemoScanner(scanned, lambda message: setattr(scan_status, "text", message))
     manager.stop_demo_camera = scanner.stop
-    scanner_frame = GlassCard(label("Scan ARTH QR", 34, "H6"), scanner)
+    scan_title = label("Scan ARTH QR", 52, "H6", "#FFFFFF")
+    brand_surface(scan_title, 16)
+    scanner_frame = GlassCard(scan_title, scanner)
     body.add_widget(scanner_frame)
-    body.add_widget(button("Start camera", scanner.start))
+    def start_optional_camera():
+        if not getattr(manager, "demo_camera_enabled", True):
+            scan_status.text = "Camera disabled during onboarding. Enable optional camera to continue, or paste an ARTH ID."
+            return
+        scanner.start()
+    def enable_optional_camera():
+        manager.demo_camera_enabled = True
+        scan_status.text = "Optional camera enabled. Tap Start camera to request access."
+    body.add_widget(button("Start camera", start_optional_camera))
+    body.add_widget(button("Enable optional camera", enable_optional_camera, True))
     body.add_widget(button("Stop camera", scanner.stop, True))
     scan.bind(on_pre_leave=lambda *_: scanner.stop())
     body.add_widget(button("Use QR identifier", use_payload))

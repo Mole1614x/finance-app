@@ -8,7 +8,7 @@ def check(manager):
                 "risk_review", "transactions", "assistant"}
     try:
         assert required <= set(manager.screen_names)
-        assert manager.current in {"splash", "welcome"}
+        assert manager.current in {"splash", "intro_1", "welcome"}
         print("ARTH_ANDROID_UI_OK", flush=True)
     except Exception:
         print("ARTH_ANDROID_UI_FAILED", flush=True)

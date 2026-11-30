@@ -7,11 +7,11 @@ from kivy.core.clipboard import Clipboard
 try:
     from .onboarding_ui import label, button
     from .transaction_data import row_label, receipt_text, NAMES, time_label
-    from .ui_components import GlassCard, field, ActionRow
+    from .ui_components import GlassCard, field, ActionRow, TransactionRow, success_badge
 except ImportError:
     from onboarding_ui import label, button
     from transaction_data import row_label, receipt_text, NAMES, time_label
-    from ui_components import GlassCard, field, ActionRow
+    from ui_components import GlassCard, field, ActionRow, TransactionRow, success_badge
 
 def install_transaction_screens(manager, make, nav, go, run):
     screen, outer, body = make("transactions", "Transaction history")
@@ -22,7 +22,12 @@ def install_transaction_screens(manager, make, nav, go, run):
     selector.background_normal = ""
     selector.background_color = (.24,.34,.67,1)
     search = field("Search loaded transactions")
-    body.add_widget(GlassCard(search, selector))
+    body.add_widget(GlassCard(search))
+    filters = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(4))
+    for title, kind in (("All", "All"), ("Sent", "Money sent"), ("Received", "Money received")):
+        filters.add_widget(button(title, lambda kind=kind: apply_filter(kind), True))
+    body.add_widget(filters)
+    body.add_widget(GlassCard(selector))
     items = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
     items.bind(minimum_height=items.setter("height"))
     body.add_widget(items)
@@ -31,6 +36,8 @@ def install_transaction_screens(manager, make, nav, go, run):
     state = {"next": None, "rows": []}
     detail, detail_outer, detail_body = make("transaction_receipt", "Demo receipt")
     detail_label = label("", 300)
+    detail_body.add_widget(success_badge())
+    detail_body.add_widget(label("Payment completed", 48, "H5"))
     detail_body.add_widget(GlassCard(detail_label))
     copied = label("", 40)
     detail_body.add_widget(copied)
@@ -62,7 +69,7 @@ def install_transaction_screens(manager, make, nav, go, run):
                 last_date = day
             kind = NAMES.get(row["kind"], "Transaction")
             name = row.get("counterparty_name") or kind
-            items.add_widget(GlassCard(ActionRow(name, "history", lambda ref=row["id"]: show_detail(ref), row_label(row).split("\n")[0] + "\n" + time_label(row["created_at"]))))
+            items.add_widget(GlassCard(TransactionRow(row, lambda ref=row["id"]: show_detail(ref))))
     search.bind(text=redraw)
 
     def load(offset=0):
@@ -84,6 +91,12 @@ def install_transaction_screens(manager, make, nav, go, run):
             state["next"] = None
             more.disabled = True
         run(lambda: manager.auth_client.transactions(kind, offset), render, status)
+
+    def apply_filter(kind):
+        if manager.dashboard_busy:
+            return
+        selector.text = kind
+        load()
 
     def next_page():
         if state["next"] is not None:
