@@ -38,9 +38,17 @@ class AuthClient:
         except (URLError, TimeoutError, OSError):
             raise APIError("Cannot reach the local ARTH backend.") from None
 
-    def credentials(self, mode, email, password):
-        self.challenge = self.call("/register" if mode == "signup" else "/login",
-                                   {"email": email, "password": password})["challenge_id"]
+    def credentials(self, mode, email, password, demo_phone=None):
+        data = {"email": email, "password": password}
+        if mode == "signup" and demo_phone:
+            data["demo_phone"] = demo_phone
+        self.challenge = self.call("/register" if mode == "signup" else "/login", data)["challenge_id"]
+
+    def demo_phone(self):
+        return self.call("/demo-phone", method="GET")
+
+    def claim_demo_phone(self, phone):
+        return self.call("/demo-phone", {"phone": phone})
 
     def request_code(self):
         return self.call("/otp/request", {"challenge_id": self.challenge})["demo_code"]
@@ -67,6 +75,12 @@ class AuthClient:
 
     def resolve_payment(self, identifier):
         return self.call("/resolve", {"payment_id": identifier}, namespace="/api/v1/payments")
+
+    def resolve_phone(self, phone):
+        return self.call("/resolve-phone", {"phone": phone}, namespace="/api/v1/payments")
+
+    def recent_contacts(self):
+        return self.call("/recent-contacts", method="GET", namespace="/api/v1/payments")
 
     def send_payment(self, identifier, amount_minor, key):
         return self.call("/send", {"payment_id": identifier, "amount_minor": amount_minor},
