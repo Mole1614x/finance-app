@@ -382,6 +382,17 @@ def install_dashboard(manager: ScreenManager, sign_out):
             for mode in ("light", "dark"):
                 modes.add_widget(button(mode.title() + " mode", lambda value=mode: MDApp.get_running_app().apply_mode(value), True))
             body.add_widget(GlassCard(modes))
+            transparency = button("", lambda: toggle_transparency(), True)
+
+            def refresh_transparency():
+                state = "On" if theme.reduce_transparency else "Off"
+                transparency.text = f"Reduce transparency · {state}"
+
+            def toggle_transparency():
+                MDApp.get_running_app().apply_reduce_transparency(not theme.reduce_transparency)
+
+            theme.observe(transparency, refresh_transparency)
+            body.add_widget(GlassCard(transparency))
         if name == "payments":
             for target, action in (("scan", "Scan & Pay"), ("send", "Send money"), ("receive", "Receive money"), ("services", "Bills and recharge")):
                 body.add_widget(GlassCard(ActionRow(action, {"scan":"qrcode-scan", "send":"cellphone", "receive":"qrcode", "services":"wallet-outline"}[target], lambda target=target: go(target))))

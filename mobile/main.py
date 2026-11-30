@@ -14,18 +14,28 @@ except ImportError:
 
 class ArthApp(MDApp):
     def build_config(self, config):
-        config.setdefaults("appearance", {"mode": "light"})
+        config.setdefaults("appearance", {"mode": "light", "reduce_transparency": "0"})
 
     def apply_mode(self, value, persist=True):
         theme.set_mode(value)
         self.theme_cls.theme_style = "Dark" if theme.dark() else "Light"
         Window.clearcolor = (.055,.086,.153,1) if theme.dark() else (.94,.96,.98,1)
+        self.refresh_appearance()
+        if persist and self.config:
+            self.config.set("appearance", "mode", theme.mode)
+            self.config.write()
+
+    def refresh_appearance(self):
         if self.root:
             # ScreenManager detaches inactive screens; refresh every screen.
             for screen in self.root.screens:
                 theme.refresh(screen)
-        if persist and self.config:
-            self.config.set("appearance", "mode", theme.mode)
+
+    def apply_reduce_transparency(self, enabled):
+        theme.set_reduce_transparency(enabled)
+        self.refresh_appearance()
+        if self.config:
+            self.config.set("appearance", "reduce_transparency", "1" if enabled else "0")
             self.config.write()
 
     def sign_out(self):
@@ -74,6 +84,9 @@ class ArthApp(MDApp):
             Window.size = theme.REFERENCE_SIZE
         self.theme_cls.primary_palette = "DeepPurple"
         self.apply_mode(self.config.get("appearance", "mode") if self.config else "light", persist=False)
+        theme.set_reduce_transparency(
+            self.config.getboolean("appearance", "reduce_transparency") if self.config else False
+        )
         manager = ScreenManager()
         install_onboarding(manager)
         install_dashboard(manager, self.sign_out)

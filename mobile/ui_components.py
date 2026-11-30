@@ -133,12 +133,19 @@ def surface(widget, fill, radius=20):
 def glass_background(widget):
     """Soft static gradient beneath native controls; no fake live blur claim."""
     with widget.canvas.before:
-        Color(1, 1, 1, 1)
+        tint = Color(1, 1, 1, 1)
         bg = Rectangle(pos=widget.pos, size=widget.size, texture=gradient("glass"))
     def sync(*_):
         bg.pos, bg.size = widget.pos, widget.size
     widget.bind(pos=sync, size=sync)
-    theme.observe(widget, lambda: setattr(bg, "texture", gradient("glass_dark" if theme.dark() else "glass")))
+    def recolor():
+        if theme.reduce_transparency:
+            bg.texture = None
+            tint.rgba = get_color_from_hex(theme.fill(theme.SURFACE))
+        else:
+            bg.texture = gradient("glass_dark" if theme.dark() else "glass")
+            tint.rgba = (1, 1, 1, 1)
+    theme.observe(widget, recolor)
     return widget
 
 
@@ -159,8 +166,12 @@ def glass_surface(widget, radius=24, opacity=.76):
         edge.rounded_rectangle = (widget.x, widget.y, max(1,widget.width), max(1,widget.height), r)
     widget.bind(pos=sync, size=sync)
     def recolor():
-        tint.rgba = (.12,.17,.27,opacity) if theme.dark() else (1,1,1,opacity)
-        shine.rgba = (.65,.70,.95,.30) if theme.dark() else (1,1,1,.95)
+        alpha = theme.panel_opacity(opacity)
+        tint.rgba = (.12,.17,.27,alpha) if theme.dark() else (1,1,1,alpha)
+        if theme.reduce_transparency:
+            shine.rgba = get_color_from_hex(theme.fill(theme.BORDER))
+        else:
+            shine.rgba = (.65,.70,.95,.30) if theme.dark() else (1,1,1,.95)
     theme.observe(widget, recolor)
     sync()
     return widget

@@ -26,10 +26,20 @@ GAP = 10
 MIN_TOUCH = 48
 MAX_CONTENT = 440
 mode = "light"
+reduce_transparency = False
 
 def set_mode(value):
     global mode
     mode = "dark" if value == "dark" else "light"
+
+def set_reduce_transparency(enabled):
+    global reduce_transparency
+    reduce_transparency = enabled
+
+
+def panel_opacity(default):
+    return 1 if reduce_transparency else default
+
 
 def dark():
     return mode == "dark"
