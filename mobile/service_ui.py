@@ -4,10 +4,12 @@ from uuid import uuid4
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 try:
+    from . import theme
     from .onboarding_ui import label, button
     from .dashboard_data import inr
     from .ui_components import GlassCard
 except ImportError:
+    import theme
     from onboarding_ui import label, button
     from dashboard_data import inr
     from ui_components import GlassCard
@@ -100,7 +102,7 @@ def install_service_screens(manager, make, nav, go, run):
         catalog_box.clear_widgets()
         run(manager.auth_client.service_catalog, show, status)
     screen.bind(on_pre_enter=lambda *_: load())
-    screen.bind(on_leave=lambda *_: catalog_box.clear_widgets())
+    screen.bind(on_leave=lambda *_: (products.clear(), catalog_box.clear_widgets()))
     body.add_widget(button("Refresh bills", load, True))
     body.add_widget(button("Service orders", lambda: go("service_orders"), True))
     body.add_widget(button("Rewards", lambda: go("promotions"), True))
@@ -140,6 +142,7 @@ def install_service_screens(manager, make, nav, go, run):
     def select_tab(card):
         content.clear_widgets()
         content.add_widget(card)
+        theme.refresh(card)
     tabs.add_widget(button("Offers", lambda: select_tab(offers_card), True))
     tabs.add_widget(button("Rewards", lambda: select_tab(rewards_card), True))
     body.add_widget(GlassCard(tabs))
