@@ -15,14 +15,14 @@ try:
     from .payment_data import parse_amount, parse_identifier, parse_recipient
     from .pending_payment import PendingStore
     from .camera_ui import DemoScanner
-    from .ui_components import success_badge
+    from .ui_components import success_badge, ActionRow
 except ImportError:
     from onboarding_ui import label, button, field
     from dashboard_data import inr
     from payment_data import parse_amount, parse_identifier, parse_recipient
     from pending_payment import PendingStore
     from camera_ui import DemoScanner
-    from ui_components import success_badge
+    from ui_components import success_badge, ActionRow
 
 class QRDisplay(Widget):
     def __init__(self, **kwargs):
@@ -55,10 +55,10 @@ class QRDisplay(Widget):
 
 def install_payment_screens(manager, make, nav, go, run):
     send, outer, body = make("send", "Send money")
-    body.add_widget(label("ARTH demo network only. No real funds.", 56))
+    body.add_widget(label("Demo payment • no real funds", 24, "Caption"))
     recipient = field("To: demo mobile number or ARTH ID")
     amount = field("Enter amount (INR)")
-    send_status = label("", 64)
+    send_status = label("", 36)
     body.add_widget(label("Choose a recipient", 36, "H6", align="left"))
     body.add_widget(recipient)
     def open_contact(number):
@@ -69,7 +69,7 @@ def install_payment_screens(manager, make, nav, go, run):
         go("send")
     manager.open_demo_contact = open_contact
     body.add_widget(label("Enter amount", 36, "H6", align="left"))
-    amount_preview = label("₹0.00", 52, "H4", "#0FA85B")
+    amount_preview = label("₹0.00", 68, "H3", "#19243A")
     body.add_widget(amount_preview)
     def preview(*_):
         try:
@@ -91,9 +91,10 @@ def install_payment_screens(manager, make, nav, go, run):
         keypad.add_widget(button(value, lambda key=value: digit(key), True))
     body.add_widget(keypad)
 
-    body.add_widget(label("Pay by mobile number, ARTH ID or Scan & Pay. Fictional numbers only.", 72))
-    body.add_widget(button("Demo Receiver One • 9000000001", lambda: setattr(recipient, "text", "9000000001"), True))
-    body.add_widget(button("Demo Receiver Two • 9000000002", lambda: setattr(recipient, "text", "9000000002"), True))
+    body.add_widget(button("Review transfer", lambda: prepare()))
+    body.add_widget(label("Choose a demo contact", 36, "Subtitle1", align="left"))
+    body.add_widget(ActionRow("Demo Receiver One", "account-circle-outline", lambda: setattr(recipient, "text", "9000000001"), "9000000001"))
+    body.add_widget(ActionRow("Demo Receiver Two", "account-circle-outline", lambda: setattr(recipient, "text", "9000000002"), "9000000002"))
     contact_list = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(4))
     contact_list.bind(minimum_height=contact_list.setter("height"))
     body.add_widget(contact_list)
@@ -260,7 +261,6 @@ def install_payment_screens(manager, make, nav, go, run):
     send.bind(on_pre_enter=lambda *_: restore())
     send.bind(on_leave=lambda *_: contact_list.clear_widgets())
     body.add_widget(button("Recover pending payment", restore, True))
-    body.add_widget(button("Review transfer", prepare))
     body.add_widget(button("Back", lambda: go("home"), True))
     nav(outer)
     confirm_body.add_widget(button("Confirm / retry same payment", execute))
