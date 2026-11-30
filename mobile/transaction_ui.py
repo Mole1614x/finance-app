@@ -7,11 +7,11 @@ from kivy.core.clipboard import Clipboard
 try:
     from .onboarding_ui import label, button
     from .transaction_data import row_label, receipt_text, NAMES, time_label
-    from .ui_components import GlassCard, field, ActionRow
+    from .ui_components import GlassCard, field, ActionRow, TransactionRow, success_badge
 except ImportError:
     from onboarding_ui import label, button
     from transaction_data import row_label, receipt_text, NAMES, time_label
-    from ui_components import GlassCard, field, ActionRow
+    from ui_components import GlassCard, field, ActionRow, TransactionRow, success_badge
 
 def install_transaction_screens(manager, make, nav, go, run):
     screen, outer, body = make("transactions", "Transaction history")
@@ -31,6 +31,8 @@ def install_transaction_screens(manager, make, nav, go, run):
     state = {"next": None, "rows": []}
     detail, detail_outer, detail_body = make("transaction_receipt", "Demo receipt")
     detail_label = label("", 300)
+    detail_body.add_widget(success_badge())
+    detail_body.add_widget(label("Payment completed", 48, "H5"))
     detail_body.add_widget(GlassCard(detail_label))
     copied = label("", 40)
     detail_body.add_widget(copied)
@@ -62,7 +64,7 @@ def install_transaction_screens(manager, make, nav, go, run):
                 last_date = day
             kind = NAMES.get(row["kind"], "Transaction")
             name = row.get("counterparty_name") or kind
-            items.add_widget(GlassCard(ActionRow(name, "history", lambda ref=row["id"]: show_detail(ref), row_label(row).split("\n")[0] + "\n" + time_label(row["created_at"]))))
+            items.add_widget(GlassCard(TransactionRow(row, lambda ref=row["id"]: show_detail(ref))))
     search.bind(text=redraw)
 
     def load(offset=0):
