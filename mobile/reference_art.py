@@ -28,7 +28,16 @@ def gradient(kind):
         y = j/(n-1)
         for i in range(n):
             x = i/(n-1)
-            if kind == "header":
+            if kind == "glass":
+                # Soft, pre-blurred colour pools; no GPU backdrop sampling.
+                c = mix((248,250,255), (229,235,255), y)
+                blue = max(0., 1.-hypot((x-.08)*1.25,(y-.86)*1.7))**2
+                lilac = max(0., 1.-hypot((x-.98)*1.25,(y-.47)*1.6))**2
+                cyan = max(0., 1.-hypot((x-.17)*1.8,(y-.08)*1.7))**2
+                c = mix(c, (173,190,255), blue*.65)
+                c = mix(c, (223,190,250), lilac*.62)
+                c = mix(c, (178,240,235), cyan*.48)
+            elif kind == "header":
                 # White outside layered curved cyan, indigo and magenta shapes.
                 r = hypot((x-.18)/1.05, (y-.99)/.94)
                 if r <= .92:
