@@ -1,5 +1,6 @@
 """Explicit local camera preview; no frame upload or automatic payment."""
 from kivy.clock import Clock
+from kivy.graphics import Color, Line, RoundedRectangle
 from kivy.metrics import dp
 from kivy.utils import platform
 from kivy.uix.boxlayout import BoxLayout
@@ -15,6 +16,24 @@ class DemoScanner(BoxLayout):
         self.found, self.report = found, report
         self.camera = self.event = None
         self.request_generation = 0
+        with self.canvas.before:
+            Color(.13,.10,.35,.65)
+            self.backdrop = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(20)])
+        with self.canvas.after:
+            Color(1,1,1,.95)
+            self.corners = [Line(points=[0,0,0,0], width=dp(2.5), cap="round", joint="round") for _ in range(4)]
+        self.bind(pos=self.layout_frame, size=self.layout_frame)
+        self.layout_frame()
+
+    def layout_frame(self, *_):
+        self.backdrop.pos, self.backdrop.size = self.pos, self.size
+        side = min(self.width, self.height) * .80
+        x, y = self.center_x - side/2, self.center_y - side/2
+        right, top, arm = x+side, y+side, side*.19
+        for corner, points in zip(self.corners, ([x, y+arm, x, y, x+arm, y],
+            [right-arm,y,right,y,right,y+arm], [x,top-arm,x,top,x+arm,top],
+            [right-arm,top,right,top,right,top-arm])):
+            corner.points = points
 
     def start(self):
         self.stop()
