@@ -354,7 +354,8 @@ def install_payment_screens(manager, make, nav, go, run):
     body.add_widget(button("Back", lambda: go("home"), True))
     nav(outer)
 
-    scan, outer, body = make("scan", "Pay from QR")
+    scan, outer, body = make("scan", "Scan QR code")
+    brand_surface(outer, 0)
     body.add_widget(label("Scan an ARTH demo QR locally or paste its decoded text. Camera access is optional.", 100))
     payload = field("Decoded QR text")
     scan_status = label("", 60)
