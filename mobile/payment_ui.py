@@ -355,7 +355,6 @@ def install_payment_screens(manager, make, nav, go, run):
     nav(outer)
 
     scan, outer, body = make("scan", "Scan QR code")
-    brand_surface(outer, 0)
     body.add_widget(label("Scan an ARTH demo QR locally or paste its decoded text. Camera access is optional.", 100))
     payload = field("Decoded QR text")
     scan_status = label("", 60)
@@ -373,7 +372,9 @@ def install_payment_screens(manager, make, nav, go, run):
         scan_status.text = "ARTH identifier detected. Choose Use QR identifier to continue."
     scanner = DemoScanner(scanned, lambda message: setattr(scan_status, "text", message))
     manager.stop_demo_camera = scanner.stop
-    scanner_frame = GlassCard(label("Scan ARTH QR", 34, "H6"), scanner)
+    scan_title = label("Scan ARTH QR", 52, "H6", "#FFFFFF")
+    brand_surface(scan_title, 16)
+    scanner_frame = GlassCard(scan_title, scanner)
     body.add_widget(scanner_frame)
     def start_optional_camera():
         if not getattr(manager, "demo_camera_enabled", True):
