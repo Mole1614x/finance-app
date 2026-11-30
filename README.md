@@ -65,3 +65,6 @@ The CI workflow builds and checks an ARM64/x86-64 debug APK and runs an Android 
 
 ## Final desktop demo (PR 16)
 Run `sh scripts/start-demo.sh` in one terminal and `sh scripts/start-mobile.sh` in another. Stop the application normally and run `docker compose down` (without `-v`). See docs/demo-acceptance.md for acceptance coverage, migration/restart checks and outstanding limitations. Android build verification is deferred: PR 15 merged with failed APK CI and skipped emulator. No installable APK is claimed. Keep Android tests enabled and verify them separately before distribution.
+
+## Demo mobile-number payments
+Run `sh scripts/start-demo.sh` to create two built-in demo recipients (9000000001 and 9000000002), without resetting existing balances. Initialize your own demo bank accounts, then open Send money and enter either fictional number and an amount. Review the resolved name and confirm. ARTH IDs and QR remain supported. Payment number registration in Profile is restricted to 9000000000 or 9000000003–9000000099 and is unique and immutable. The existing OTP screen uses 9000000000 solely as a demo placeholder; no real phone verification or UPI occurs. Recent contacts are previous phone-linked recipients. Existing databases must migrate to head before using these features.
