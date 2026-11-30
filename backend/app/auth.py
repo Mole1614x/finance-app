@@ -6,7 +6,7 @@ import re
 import secrets
 import time
 from functools import lru_cache
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import jwt
 from argon2 import PasswordHasher
@@ -250,6 +250,42 @@ def logout(session: LoginSession = Depends(active_session), db: Session = Depend
     session.revoked = True
     db.commit()
     return {"status": "signed_out"}
+
+@router.get("/sessions")
+def list_sessions(session: LoginSession = Depends(active_session), db: Session = Depends(get_db)):
+    active = db.scalars(select(LoginSession).where(
+        LoginSession.user_id == session.user_id,
+        LoginSession.revoked.is_(False),
+        LoginSession.expires > now(),
+    ).order_by(LoginSession.expires.desc(), LoginSession.id))
+    return {"items": [
+        {"id": item.id, "expires_at": item.expires, "current": item.id == session.id}
+        for item in active
+    ]}
+
+
+@router.delete("/sessions/{session_id}")
+def revoke_session(session_id: UUID, session: LoginSession = Depends(active_session),
+                   db: Session = Depends(get_db)):
+    result = db.execute(update(LoginSession).where(
+        LoginSession.id == str(session_id),
+        LoginSession.user_id == session.user_id,
+    ).values(revoked=True))
+    if not result.rowcount:
+        fail(404, "Session not found.")
+    db.commit()
+    return {"status": "revoked"}
+
+
+@router.delete("/sessions")
+def revoke_all_sessions(session: LoginSession = Depends(active_session), db: Session = Depends(get_db)):
+    db.execute(update(LoginSession).where(
+        LoginSession.user_id == session.user_id,
+        LoginSession.revoked.is_(False),
+    ).values(revoked=True))
+    db.commit()
+    return {"status": "signed_out"}
+
 
 @router.get("/me")
 def me(session: LoginSession = Depends(active_session), db: Session = Depends(get_db)):
