@@ -1,5 +1,6 @@
 """Authenticated transaction history, filters and receipt view."""
 from kivy.metrics import dp
+from datetime import datetime, timezone
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.spinner import Spinner
 from kivy.core.clipboard import Clipboard
@@ -51,10 +52,17 @@ def install_transaction_screens(manager, make, nav, go, run):
     def redraw(*_):
         query = search.text.casefold().strip()
         items.clear_widgets()
+        last_date = None
         for row in state["rows"]:
             if query and query not in row_label(row).casefold() and query not in str(row.get("id", "")).casefold():
                 continue
-            items.add_widget(GlassCard(ActionRow(row_label(row).split("\n")[0], "history", lambda ref=row["id"]: show_detail(ref), time_label(row["created_at"]))))
+            day = datetime.fromtimestamp(row["created_at"], timezone.utc).date()
+            if day != last_date:
+                items.add_widget(label(day.strftime("%d %b %Y") + " · UTC", 28, "Caption", align="left"))
+                last_date = day
+            kind = NAMES.get(row["kind"], "Transaction")
+            name = row.get("counterparty_name") or kind
+            items.add_widget(GlassCard(ActionRow(name, "history", lambda ref=row["id"]: show_detail(ref), row_label(row).split("\n")[0] + " · " + time_label(row["created_at"]))))
     search.bind(text=redraw)
 
     def load(offset=0):
