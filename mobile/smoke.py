@@ -43,7 +43,8 @@ def run():
                 assert pad.entry.password and not pad.entry.multiline
                 assert pad.confirm.text == title and pad.confirm.disabled
                 for digit in "1234":
-                    pad.key(digit)
+                    next(w for w in pad.walk()
+                         if isinstance(w, ArthActionButton) and w.text == digit).dispatch("on_release")
                 assert pad.entry.text == "1234" and not pad.confirm.disabled
                 pad.key("5")
                 assert pad.entry.text == "1234"
@@ -81,7 +82,17 @@ def run():
             number.text = "9000000000"
             tap("Continue")
             assert manager.current == "welcome"
-            assert len([w for w in manager.get_screen("otp").walk() if isinstance(w, MDTextField)]) == 4
+            manager.current = "otp"
+            cells = sorted(
+                (w for w in manager.current_screen.walk() if isinstance(w, MDTextField)),
+                key=lambda cell: cell.hint_text,
+            )
+            assert len(cells) == 4
+            cells[0].text = "1234"
+            assert [cell.text for cell in cells] == list("1234")
+            tap("Back to sign in")
+            assert manager.current == "welcome"
+            assert all(not cell.text and not cell.focus for cell in cells)
             signin = next(w for w in manager.current_screen.walk()
                           if isinstance(w, ArthActionButton) and w.text == "Sign in")
             signin.dispatch("on_release")
@@ -102,8 +113,12 @@ def run():
             errors.append(exc)
         finally:
             app.stop()
-    Window.size = (375,812)
-    Clock.schedule_once(inspect, .4)
+    def set_test_viewport(_):
+        # ArthApp.build sets the default desktop size during startup.
+        Window.size = (375, 812)
+        Clock.schedule_once(inspect, .4)
+
+    Clock.schedule_once(set_test_viewport, 0)
     try:
         app.run()
     except BaseException:

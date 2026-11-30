@@ -200,12 +200,28 @@ def install_onboarding(manager):
         cell = field(str(i+1), numeric=True)
         row.add_widget(cell)
         cells.append(cell)
+    distributing_code = False
+
     def advance(cell, value, index):
-        if len(value) > 1:
-            cell.text = value[-1:]
+        nonlocal distributing_code
+        if distributing_code:
             return
-        if value and index < 3 and manager.current == "otp":
-            cells[index+1].focus = True
+        digits = "".join(character for character in value if character in "0123456789")
+        if len(digits) == len(cells):
+            distributing_code = True
+            try:
+                for target, digit in zip(cells, digits):
+                    target.text = digit
+                    target.focus = False
+            finally:
+                distributing_code = False
+            return
+        digit = digits[-1:]
+        if value != digit:
+            cell.text = digit
+            return
+        if digit and index < len(cells) - 1 and manager.current == "otp":
+            cells[index + 1].focus = True
     for i, cell in enumerate(cells):
         cell.bind(text=lambda w, value, i=i: advance(w, value, i))
     otp.add_widget(GlassCard(row))
@@ -237,6 +253,7 @@ def install_onboarding(manager):
             cell.text = ""
             cell.focus = False
         demo_hint.text = "Request a demo code"
+        otp_error.text = ""
     manager.get_screen("otp").bind(on_leave=clear_otp)
 
     # Reference 7: demo keypad walkthrough, deliberately not a real app/UPI lock.
