@@ -28,6 +28,16 @@ def run():
             hub_targets = {getattr(w, "arth_target", None) for w in manager.get_screen("feature_hub").walk()}
             assert {"scan", "invoice_preview", "active_sessions", "expense_calendar", "smart_search"} <= hub_targets
             assert hub_targets - {None} <= set(manager.screen_names)
+            # Route checks without network or ledger mutation.
+            manager.auth_client.access = "smoke-only"
+            try:
+                next(w for w in home.walk() if getattr(w, "arth_target", None) == "feature_hub").dispatch("on_release")
+                assert manager.current == "feature_hub"
+                next(w for w in manager.current_screen.walk() if getattr(w, "arth_target", None) == "smart_search").dispatch("on_release")
+                assert manager.current == "smart_search"
+            finally:
+                manager.auth_client.access = None
+                manager.current = "splash"
             assert any(isinstance(w, ArthActionButton) and w.text == "Choose QR image from gallery"
                        for w in manager.get_screen("scan").walk())
             assert len([w for w in home.walk() if isinstance(w, ActionRow)]) >= 5
