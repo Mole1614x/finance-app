@@ -408,10 +408,9 @@ def install_payment_screens(manager, make, nav, go, run):
     brand_surface(outer, 0)
     body.add_widget(label("Point your camera at an ARTH demo QR", 48, "Subtitle1", "#FFFFFF"))
     payload = field("Decoded QR text")
-    scan_status = label("", 60)
+    scan_status = label("", 60, "Body1", "#FFFFFF")
     body.add_widget(GlassCard(payload))
     body.add_widget(scan_status)
-    scan_status.text_color = (1, 1, 1, 1)
     def use_payload():
         try:
             recipient.text = parse_identifier(payload.text)
@@ -427,7 +426,7 @@ def install_payment_screens(manager, make, nav, go, run):
     scan_title = label("Scan ARTH QR", 44, "H6", "#FFFFFF")
     brand_surface(scan_title, 16)
     scanner_frame = GlassCard(scan_title, scanner)
-    body.add_widget(scanner_frame)
+    body.add_widget(scanner_frame, index=len(body.children)-1)
     def start_optional_camera():
         if not getattr(manager, "demo_camera_enabled", True):
             scan_status.text = "Camera disabled during onboarding. Enable optional camera to continue, or paste an ARTH ID."
@@ -471,7 +470,7 @@ def install_payment_screens(manager, make, nav, go, run):
 
     # Keep image selection above the camera preview, not below the fold.
     gallery_button = button("Choose QR image from gallery", choose_qr_image)
-    body.add_widget(gallery_button, index=len(body.children)-1)
+    body.add_widget(gallery_button, index=len(body.children)-2)
     scan.bind(on_pre_leave=lambda *_: scanner.stop())
     body.add_widget(button("Use QR identifier", use_payload))
     body.add_widget(button("Back", lambda: go("home"), True))
