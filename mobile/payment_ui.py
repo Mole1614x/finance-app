@@ -88,7 +88,7 @@ def install_payment_screens(manager, make, nav, go, run):
             if len(amount.text) < 10:
                 amount.text += value
     for value in ("1","2","3","4","5","6","7","8","9",".","0","⌫"):
-        keypad.add_widget(button(value, lambda key=value: digit(key), True))
+        keypad.add_widget(button(value, lambda key=value: digit(key), True, keypad=True))
     body.add_widget(keypad)
 
     body.add_widget(button("Review transfer", lambda: prepare()))
