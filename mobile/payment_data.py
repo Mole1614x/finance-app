@@ -10,6 +10,16 @@ def parse_identifier(value):
         raise ValueError("Enter an ARTH demo identifier, not a UPI ID or URL.")
     return value
 
+def parse_recipient(value):
+    value = value.strip()
+    if value.startswith("+91"):
+        value = value[3:].strip()
+    if re.fullmatch(r"90000000[0-9]{2}", value):
+        return "phone", value
+    if PATTERN.fullmatch(value):
+        return "id", value
+    raise ValueError("Enter a fictional demo mobile number or ARTH identifier.")
+
 def parse_amount(value):
     value = value.strip()
     if not re.fullmatch(r"[0-9]{1,7}(?:\.[0-9]{1,2})?", value):

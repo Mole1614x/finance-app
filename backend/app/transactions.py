@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, aliased
 
-from backend.app.auth import LoginSession, active_session, get_db, fail
+from backend.app.auth import User, LoginSession, active_session, get_db, fail
 from backend.app.ledger import Account, Journal
 from backend.app.payments import Payment
 
@@ -22,7 +22,7 @@ def visible_query(owner):
             .outerjoin(Payment, Payment.journal_id == Journal.id)
             .where(or_(source.owner_id == owner, target.owner_id == owner))), source, target
 
-def render(row, owner):
+def render(row, owner, db):
     journal, payment, source, target = row
     if payment:
         kind = "sent" if payment.sender_id == owner else "received"
@@ -35,7 +35,9 @@ def render(row, owner):
         kind, change = "opening", journal.amount_minor
     else:
         kind, change = "internal", 0
+    counterparty = db.get(User, payment.recipient_id if kind == "sent" else payment.sender_id) if payment else None
     return {
+        "counterparty_name": counterparty.display_name if counterparty else None,
         "id": journal.id, "payment_reference": payment.id if payment else None,
         "kind": kind, "status": "completed", "currency": "INR",
         "amount_minor": journal.amount_minor, "balance_change_minor": change,
@@ -64,7 +66,7 @@ def history(db, owner, kind="all", limit=20, offset=0, since=None, until=None):
         query = query.where(Journal.created_at <= until)
     rows = db.execute(query.order_by(Journal.created_at.desc(), Journal.id.desc())
                       .offset(offset).limit(limit+1)).all()
-    return {"mode": "demo", "items": [render(row, owner) for row in rows[:limit]],
+    return {"mode": "demo", "items": [render(row, owner, db) for row in rows[:limit]],
             "next_offset": offset + limit if len(rows) > limit else None}
 
 @router.get("")
@@ -87,7 +89,7 @@ def lookup(data: Lookup, session: LoginSession = Depends(active_session), db: Se
     if row is None:
         # Absence is NOT evidence that a request still in flight failed.
         return {"status": "unknown", "simulated": True, "transaction": None}
-    return {"status": "completed", "simulated": True, "transaction": render(row, session.user_id)}
+    return {"status": "completed", "simulated": True, "transaction": render(row, session.user_id, db)}
 
 @router.get("/{transaction_id}")
 def detail(transaction_id: str, session: LoginSession = Depends(active_session), db: Session = Depends(get_db)):
@@ -95,4 +97,4 @@ def detail(transaction_id: str, session: LoginSession = Depends(active_session),
     row = db.execute(query.where(Journal.id == transaction_id)).one_or_none()
     if row is None:
         fail(404, "Demo transaction not found.")
-    return render(row, session.user_id)
+    return render(row, session.user_id, db)
