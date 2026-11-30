@@ -16,7 +16,7 @@ class ArthApp(MDApp):
     def build_config(self, config):
         config.setdefaults("appearance", {"mode": "light"})
 
-    def apply_mode(self, value):
+    def apply_mode(self, value, persist=True):
         theme.set_mode(value)
         self.theme_cls.theme_style = "Dark" if theme.dark() else "Light"
         Window.clearcolor = (.055,.086,.153,1) if theme.dark() else (.94,.96,.98,1)
@@ -24,7 +24,7 @@ class ArthApp(MDApp):
             # ScreenManager detaches inactive screens; refresh every screen.
             for screen in self.root.screens:
                 theme.refresh(screen)
-        if self.config:
+        if persist and self.config:
             self.config.set("appearance", "mode", theme.mode)
             self.config.write()
 
@@ -73,7 +73,7 @@ class ArthApp(MDApp):
         if platform in ("macosx", "linux", "win"):
             Window.size = theme.REFERENCE_SIZE
         self.theme_cls.primary_palette = "DeepPurple"
-        self.apply_mode(self.config.get("appearance", "mode") if self.config else "light")
+        self.apply_mode(self.config.get("appearance", "mode") if self.config else "light", persist=False)
         manager = ScreenManager()
         install_onboarding(manager)
         install_dashboard(manager, self.sign_out)
