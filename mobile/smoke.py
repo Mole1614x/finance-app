@@ -3,7 +3,7 @@ from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.uix.screenmanager import NoTransition
 from mobile.main import ArthApp
-from mobile.ui_components import ArthActionButton
+from mobile.ui_components import ArthActionButton, PaymentTile
 from mobile.reference_art import gradient
 
 def run():
@@ -20,6 +20,8 @@ def run():
             assert required <= set(manager.screen_names)
             assert gradient("header").size == (192,192)
             assert gradient("button").size == (192,192)
+            home = manager.get_screen("home")
+            assert len([w for w in home.walk() if isinstance(w, PaymentTile)]) >= 11
             send = manager.get_screen("send")
             keys = {w.text for w in send.walk() if isinstance(w, ArthActionButton)}
             assert {"0","1","2","3","4","5","6","7","8","9",".","⌫","Review transfer"} <= keys
