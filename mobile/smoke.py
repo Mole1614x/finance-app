@@ -28,7 +28,12 @@ def run():
                          "accounts", "profile", "services", "promotions", "analytics", "savings", "assistant"):
                 internal = manager.get_screen(name)
                 assert any(isinstance(w, GlassCard) for w in internal.walk()), name
-            assert not any(isinstance(w, GlassCard) for w in home.walk())
+            assert any(isinstance(w, GlassCard) for w in home.walk())
+            from mobile import theme
+            app.apply_mode("dark")
+            assert theme.dark()
+            app.apply_mode("light")
+            assert not theme.dark()
             send = manager.get_screen("send")
             keys = {w.text for w in send.walk() if isinstance(w, ArthActionButton)}
             assert {"0","1","2","3","4","5","6","7","8","9",".","⌫","Review transfer"} <= keys
