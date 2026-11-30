@@ -140,6 +140,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
         name = data["display_name"]
         current_name.text = "Hello, " + name
         menu_name.text = name
+        avatar.text = (name.strip()[:1] or "A").upper()
         balance_row.subtitle.text = inr(data["balance_minor"]) + " • simulated"
         chart.update_values(data["cashflow_minor"])
         recent.clear_widgets()
@@ -155,9 +156,9 @@ def install_dashboard(manager: ScreenManager, sign_out):
     surface(header, theme.SUBTLE, 24)
     top = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
     top.add_widget(fixed_text("ARTH", 27, theme.PRIMARY, True))
-    avatar = button("Profile", lambda: go("profile"), True)
+    avatar = button("A", lambda: go("profile"), True)
     avatar.size_hint_x = None
-    avatar.width = dp(76)
+    avatar.width = dp(48)
     top.add_widget(avatar)
     header.add_widget(top)
     header.add_widget(ActionRow("Pay anyone by demo number or ID", "magnify", lambda: go("send"), pill=True))
