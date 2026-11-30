@@ -34,7 +34,7 @@ def run():
             assert theme.dark()
             app.apply_mode("light")
             assert not theme.dark()
-            send = manager.get_screen("send")
+            send = manager.get_screen("send_amount")
             keys = {w.text for w in send.walk() if isinstance(w, ArthActionButton)}
             assert {"0","1","2","3","4","5","6","7","8","9",".","⌫","Review transfer"} <= keys
             manager.current = "welcome"
