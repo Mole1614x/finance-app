@@ -7,6 +7,7 @@ from kivy.uix.screenmanager import Screen, ScreenManager
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.widget import Widget
+from kivy.core.clipboard import Clipboard
 from kivy.graphics import Color, RoundedRectangle, Line
 from kivymd.uix.card import MDCard
 from kivymd.uix.button import MDFlatButton
@@ -16,13 +17,13 @@ try:
     from .dashboard_data import inr, chart_fractions
     from .onboarding_ui import label, panel, button, field
     from .api import APIError
-    from .ui_components import title_band, PaymentTile, ActionRow, fixed_text, surface, glass_background, glass_surface, GlassCard, brand_surface
+    from .ui_components import title_band, PaymentTile, ActionRow, fixed_text, surface, glass_background, glass_surface, GlassCard, brand_surface, TransactionRow
 except ImportError:
     import theme
     from dashboard_data import inr, chart_fractions
     from onboarding_ui import label, panel, button, field
     from api import APIError
-    from ui_components import title_band, PaymentTile, ActionRow, fixed_text, surface, glass_background, glass_surface, GlassCard, brand_surface
+    from ui_components import title_band, PaymentTile, ActionRow, fixed_text, surface, glass_background, glass_surface, GlassCard, brand_surface, TransactionRow
 
 
 class CashflowChart(Widget):
@@ -112,7 +113,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
             # Keep the title in a compact frosted header, above scrolling content.
             heading = BoxLayout(size_hint_y=None, height=dp(64), padding=[dp(20),dp(4)])
             glass_surface(heading, radius=18, opacity=.85)
-            if name not in {"payment_confirm", "service_confirm"}:
+            if name not in {"payment_confirm", "payment_pin", "service_confirm", "service_processing", "service_failed"}:
                 back = button("‹", lambda: go("home"), True)
                 back.size_hint_x = None
                 back.width = dp(48)
@@ -159,7 +160,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
         chart.update_values(data["cashflow_minor"])
         recent.clear_widgets()
         for item in data["recent_transactions"][:3]:
-            recent.add_widget(ActionRow(item.get("counterparty_name") or row_label(item).split("\n")[0], "history", lambda: go("transactions"), row_label(item).split("\n")[0] if item.get("counterparty_name") else row_label(item).split("\n")[-1]))
+            recent.add_widget(TransactionRow(item, lambda: go("transactions")))
         if not data["recent_transactions"]:
             recent.add_widget(label("No recent transactions yet.", 40, "Body2", theme.SECONDARY_TEXT, align="left"))
 
@@ -262,7 +263,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
         run(lambda: manager.auth_client.update_profile(value),
             lambda data: setattr(profile_status, "text", "Profile saved."), profile_status)
     body.add_widget(button("Save profile", save))
-    for target, title, icon in (("accounts","Bank accounts","bank-outline"), ("receive","ARTH payment ID","qrcode"), ("settings","Appearance & security","cog-outline"), ("notifications","Notifications","bell-outline")):
+    for target, title, icon in (("accounts","Bank accounts","bank-outline"), ("payment_ids","ARTH payment IDs","qrcode"), ("settings","Appearance & security","cog-outline"), ("notifications","Notifications","bell-outline")):
         body.add_widget(GlassCard(ActionRow(title, icon, lambda target=target: go(target))))
     body.add_widget(GlassCard(ActionRow("Help & support", "help-circle-outline", lambda: go("help"))))
     body.add_widget(button("Logout", lambda: go("logout_confirm")))
@@ -295,10 +296,38 @@ def install_dashboard(manager: ScreenManager, sign_out):
         account_cards.clear_widgets()
         run(manager.auth_client.accounts, show_accounts, account_status)
     accounts_screen.bind(on_pre_enter=lambda *_: load_accounts())
-    body.add_widget(button("Initialize demo accounts", lambda: run(manager.auth_client.initialize_accounts, show_accounts, account_status)))
+    body.add_widget(button("Add demo bank account", lambda: go("add_bank")))
     body.add_widget(button("Refresh", load_accounts, True))
     body.add_widget(button("Back to home", lambda: go("home"), True))
     nav(outer)
+
+    _, bank_outer, bank_body = make("add_bank", "Add bank account")
+    bank_body.add_widget(label("Only the local ARTH simulated bank is available.", 64))
+    bank_body.add_widget(GlassCard(label("ARTH Demo Bank", 44, "H5"),
+                                    label("Creates checking and savings accounts once. No real bank linking.", 68)))
+    bank_status = label("", 56)
+    bank_body.add_widget(bank_status)
+    def add_bank():
+        run(manager.auth_client.initialize_accounts, lambda _: go("accounts"), bank_status)
+    bank_body.add_widget(button("Initialize demo accounts", add_bank))
+    bank_body.add_widget(button("Back to accounts", lambda: go("accounts"), True))
+    nav(bank_outer)
+
+    ids, ids_outer, ids_body = make("payment_ids", "ARTH payment IDs")
+    payment_id = label("", 80, "Subtitle1")
+    id_status = label("", 52)
+    ids_body.add_widget(GlassCard(label("Primary demo ID", 30, "Caption", theme.PRIMARY), payment_id))
+    ids_body.add_widget(id_status)
+    def load_id():
+        payment_id.text = ""
+        run(manager.auth_client.receive_payment, lambda data: setattr(payment_id, "text", data["payment_id"]), id_status)
+    ids.bind(on_pre_enter=lambda *_: load_id())
+    ids.bind(on_leave=lambda *_: setattr(payment_id, "text", ""))
+    ids_body.add_widget(button("Copy ARTH ID", lambda: Clipboard.copy(payment_id.text) if payment_id.text else None, True))
+    ids_body.add_widget(button("Show my QR", lambda: go("receive")))
+    ids_body.add_widget(button("Register demo number", lambda: go("profile"), True))
+    ids_body.add_widget(label("One immutable ARTH ID per account. Additional UPI IDs are not supported.", 72, "Caption"))
+    nav(ids_outer)
 
     try:
         from .payment_ui import install_payment_screens
