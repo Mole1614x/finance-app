@@ -1,8 +1,8 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 from typing import Literal
 
-from backend.app.auth import router as auth_router
+from backend.app.auth import active_session, router as auth_router
 
 app = FastAPI(title="ARTH API", version="0.14.0")
 app.include_router(auth_router)
@@ -12,6 +12,8 @@ from backend.app.ledger import router as ledger_router
 app.include_router(ledger_router)
 from backend.app.payments import router as payment_router
 app.include_router(payment_router)
+from backend.app.merchant_invoices import router as merchant_invoice_router
+app.include_router(merchant_invoice_router, dependencies=[Depends(active_session)])
 from backend.app.transactions import router as transaction_router
 app.include_router(transaction_router)
 from backend.app.services import router as services_router
