@@ -4,6 +4,7 @@ from kivy.core.window import Window
 from kivy.uix.screenmanager import NoTransition
 from mobile.main import ArthApp
 from mobile.ui_components import ArthActionButton
+from mobile.reference_art import gradient
 
 def run():
     app = ArthApp()
@@ -17,6 +18,11 @@ def run():
                         "transactions", "transaction_receipt", "services",
                         "promotions", "analytics", "savings", "assistant"}
             assert required <= set(manager.screen_names)
+            assert gradient("header").size == (192,192)
+            assert gradient("button").size == (192,192)
+            send = manager.get_screen("send")
+            keys = {w.text for w in send.walk() if isinstance(w, ArthActionButton)}
+            assert {"0","1","2","3","4","5","6","7","8","9",".","⌫","Review transfer"} <= keys
             manager.current = "welcome"
             signin = next(w for w in manager.current_screen.walk()
                           if isinstance(w, ArthActionButton) and w.text == "Sign in")
