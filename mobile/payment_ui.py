@@ -18,7 +18,7 @@ try:
     from .pending_payment import PendingStore
     from .camera_ui import DemoScanner
     from .qr_decode import decode_gallery_file
-    from .ui_components import success_badge, ActionRow, GlassCard, brand_surface, DemoPinPad
+    from .ui_components import success_badge, ActionRow, GlassCard, brand_surface, DemoPinPad, ProcessingRing
 except ImportError:
     from onboarding_ui import label, button, field
     from dashboard_data import inr
@@ -26,7 +26,7 @@ except ImportError:
     from pending_payment import PendingStore
     from camera_ui import DemoScanner
     from qr_decode import decode_gallery_file
-    from ui_components import success_badge, ActionRow, GlassCard, brand_surface, DemoPinPad
+    from ui_components import success_badge, ActionRow, GlassCard, brand_surface, DemoPinPad, ProcessingRing
 
 class QRDisplay(Widget):
     def __init__(self, **kwargs):
@@ -132,6 +132,43 @@ def install_payment_screens(manager, make, nav, go, run):
                 lambda value=phone: setattr(recipient, "text", value), True))
     body.add_widget(button("Recent contacts", lambda: run(manager.auth_client.recent_contacts, show_contacts, send_status), True))
 
+    # The overview board includes two UPI-entry states; keep identifier entry
+    # and explicit review separate without advertising real UPI integration.
+    id_entry, id_outer, id_body = make("send_id_entry", "Enter ARTH payment ID")
+    id_input = field("ARTH demo ID")
+    id_status = label("", 48)
+    id_body.add_widget(label("Enter the recipient's demo payment ID.", 48, align="left"))
+    id_body.add_widget(GlassCard(id_input))
+    id_body.add_widget(id_status)
+    _, id_review_outer, id_review_body = make("send_id_review", "Review recipient")
+    id_preview = label("", 100, "H6")
+    id_review_body.add_widget(GlassCard(id_preview))
+    id_review_body.add_widget(label("Confirm the displayed demo recipient before entering the amount.", 56))
+    checked_id = {"value": ""}
+    def review_id():
+        try:
+            value = parse_identifier(id_input.text)
+        except ValueError as exc:
+            id_status.text = str(exc)
+            return
+        def resolved(data):
+            checked_id["value"] = data["payment_id"]
+            id_preview.text = (data.get("display_name") or "Demo recipient") + "\n" + data["payment_id"]
+            go("send_id_review")
+        run(lambda: manager.auth_client.resolve_payment(value), resolved, id_status)
+    def choose_id():
+        if checked_id["value"]:
+            recipient.text = checked_id["value"]
+            select_recipient()
+    id_body.add_widget(button("Verify demo ID", review_id))
+    id_body.add_widget(button("Back to contacts", lambda: go("send"), True))
+    id_review_body.add_widget(button("Continue to amount", choose_id))
+    id_review_body.add_widget(button("Edit ID", lambda: go("send_id_entry"), True))
+    body.add_widget(button("Enter ARTH payment ID", lambda: go("send_id_entry"), True))
+    id_entry.bind(on_pre_enter=lambda *_: (setattr(id_status, "text", ""), checked_id.update(value="")))
+    nav(id_outer)
+    nav(id_review_outer)
+
     draft = {}
     confirmation, confirm_outer, confirm_body = make("payment_confirm", "Confirm payment")
     summary = label("", 112, "H5")
@@ -147,6 +184,34 @@ def install_payment_screens(manager, make, nav, go, run):
     success_body.add_widget(button("Copy demo receipt", lambda: Clipboard.copy(success_copy.text) if success_copy.text else None, True))
     success_body.add_widget(button("Done", lambda: go("home"), True))
     nav(success_outer)
+
+    _, _, processing_body = make("payment_processing", "Confirm payment")
+    processing_amount = label("", 80, "H3")
+    processing_status = label("", 80)
+    processing_body.add_widget(ProcessingRing(processing_amount))
+    processing_body.add_widget(label("Processing payment…", 64, "H5"))
+    processing_body.add_widget(processing_status)
+    processing_body.add_widget(label("Do not submit another payment until this reference is resolved.", 60, "Caption"))
+
+    _, _, failed_body = make("payment_failed", "Payment not confirmed")
+    failed_summary = label("", 108, "H5")
+    failed_status = label("", 84)
+    failed_body.add_widget(success_badge(failed=True))
+    failed_body.add_widget(label("Payment not confirmed", 52, "H5"))
+    failed_body.add_widget(GlassCard(failed_summary))
+    failed_body.add_widget(failed_status)
+    failed_body.add_widget(label("The outcome may be uncertain. Check or retry only the same reference.", 68))
+    failed_body.add_widget(button("Retry same payment", lambda: execute()))
+    failed_body.add_widget(button("Check payment status", lambda: recover(False, failed_status), True))
+    failed_body.add_widget(button("Cancel pending reference", lambda: recover(True, failed_status), True))
+    failed_body.add_widget(button("Review reference", lambda: go("payment_confirm"), True))
+
+    def processing_error(_, value):
+        if manager.current == "payment_processing" and value and value != "Loading..." and not manager.dashboard_busy:
+            failed_summary.text = summary.text
+            failed_status.text = value
+            go("payment_failed")
+    processing_status.bind(text=processing_error)
 
     def store():
         return PendingStore(MDApp.get_running_app().user_data_dir)
@@ -246,11 +311,15 @@ def install_payment_screens(manager, make, nav, go, run):
             data = client.send_payment(saved["identifier"], saved["amount"], saved["key"])
             return data, clear_known(client, saved)
         draft["attempted"] = True
-        run(operation, lambda result: completed(*result), confirm_status)
+        processing_amount.text = inr(saved["amount"])
+        processing_status.text = ""
+        go("payment_processing")
+        run(operation, lambda result: completed(*result), processing_status)
 
-    def recover(cancel=False):
+    def recover(cancel=False, status=None):
+        status = confirm_status if status is None else status
         if not valid() or not draft.get("attempted"):
-            confirm_status.text = "No attempted payment to recover."
+            status.text = "No attempted payment to recover."
             return
         client = copy(manager.auth_client)
         saved = dict(draft)
@@ -273,10 +342,10 @@ def install_payment_screens(manager, make, nav, go, run):
                     go("send")
                     send_status.text = "Payment reference cancelled. No funds moved."
                 else:
-                    confirm_status.text = "Cancelled on server; local cleanup failed. Check status again."
+                    status.text = "Cancelled on server; local cleanup failed. Check status again."
             else:
-                confirm_status.text = "Outcome unknown. Retry the same reference or cancel it on the server."
-        run(operation, checked, confirm_status)
+                status.text = "Outcome unknown. Retry the same reference or cancel it on the server."
+        run(operation, checked, status)
 
     def back():
         if manager.dashboard_busy:
@@ -294,7 +363,6 @@ def install_payment_screens(manager, make, nav, go, run):
     pin_body.add_widget(label("Use demo PIN 1234. Never enter a real UPI PIN.", 44))
     def finish_payment_pin():
         if valid():
-            go("payment_confirm")
             execute()
     pin_pad = DemoPinPad(finish_payment_pin, "Confirm PIN & pay")
     pin_body.add_widget(pin_pad)
@@ -337,9 +405,10 @@ def install_payment_screens(manager, make, nav, go, run):
     nav(outer)
 
     scan, outer, body = make("scan", "Scan QR code")
-    body.add_widget(label("Scan an ARTH demo QR with the camera, choose an image, or paste its decoded text.", 100))
+    brand_surface(outer, 0)
+    body.add_widget(label("Point your camera at an ARTH demo QR", 48, "Subtitle1", "#FFFFFF"))
     payload = field("Decoded QR text")
-    scan_status = label("", 60)
+    scan_status = label("", 60, "Body1", "#FFFFFF")
     body.add_widget(GlassCard(payload))
     body.add_widget(scan_status)
     def use_payload():
@@ -354,10 +423,10 @@ def install_payment_screens(manager, make, nav, go, run):
         scan_status.text = "ARTH identifier detected. Choose Use QR identifier to continue."
     scanner = DemoScanner(scanned, lambda message: setattr(scan_status, "text", message))
     manager.stop_demo_camera = scanner.stop
-    scan_title = label("Scan ARTH QR", 52, "H6", "#FFFFFF")
+    scan_title = label("Scan ARTH QR", 44, "H6", "#FFFFFF")
     brand_surface(scan_title, 16)
     scanner_frame = GlassCard(scan_title, scanner)
-    body.add_widget(scanner_frame)
+    body.add_widget(scanner_frame, index=len(body.children)-1)
     def start_optional_camera():
         if not getattr(manager, "demo_camera_enabled", True):
             scan_status.text = "Camera disabled during onboarding. Enable optional camera to continue, or paste an ARTH ID."
@@ -401,7 +470,7 @@ def install_payment_screens(manager, make, nav, go, run):
 
     # Keep image selection above the camera preview, not below the fold.
     gallery_button = button("Choose QR image from gallery", choose_qr_image)
-    body.add_widget(gallery_button, index=len(body.children)-1)
+    body.add_widget(gallery_button, index=len(body.children)-2)
     scan.bind(on_pre_leave=lambda *_: scanner.stop())
     body.add_widget(button("Use QR identifier", use_payload))
     body.add_widget(button("Back", lambda: go("home"), True))

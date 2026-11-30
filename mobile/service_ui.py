@@ -9,17 +9,17 @@ try:
     from . import theme
     from .onboarding_ui import label, button, field
     from .dashboard_data import inr
-    from .ui_components import GlassCard, PaymentTile, ActionRow, success_badge
+    from .ui_components import GlassCard, PaymentTile, ActionRow, success_badge, ProcessingRing
 except ImportError:
     import theme
     from onboarding_ui import label, button, field
     from dashboard_data import inr
-    from ui_components import GlassCard, PaymentTile, ActionRow, success_badge
+    from ui_components import GlassCard, PaymentTile, ActionRow, success_badge, ProcessingRing
 
 def install_service_screens(manager, make, nav, go, run):
     screen, outer, body = make("services", "Pay bills")
     body.add_widget(label("Simulated providers only", 28, "Caption"))
-    categories = GridLayout(cols=3, spacing=dp(8), size_hint_y=None)
+    categories = GridLayout(cols=4, spacing=dp(8), size_hint_y=None)
     categories.bind(minimum_height=categories.setter("height"))
     body.add_widget(categories)
     status = label("", 48)
@@ -65,9 +65,9 @@ def install_service_screens(manager, make, nav, go, run):
     confirm_body.add_widget(message)
 
     _, _, process_body = make("service_processing", "Confirm payment")
-    process_body.add_widget(label("Processing payment…", 100, "H5", theme.PRIMARY))
     process_amount = label("", 94, "H3")
-    process_body.add_widget(GlassCard(process_amount))
+    process_body.add_widget(ProcessingRing(process_amount))
+    process_body.add_widget(label("Processing payment…", 72, "H5", theme.PRIMARY))
     process_status = label("", 80)
     process_body.add_widget(process_status)
     process_body.add_widget(label("Do not submit another purchase while this reference is unresolved.", 76))
@@ -223,6 +223,14 @@ def install_service_screens(manager, make, nav, go, run):
     offer_status = label("", 52)
     offer_body.add_widget(GlassCard(label("Demo cashback offer", 34, "Caption", theme.PRIMARY, align="left"), offer))
     offer_body.add_widget(offer_status)
+    _, offer_detail_outer, offer_detail_body = make("offer_detail", "Offer details")
+    offer_detail = label("", 100, "H5")
+    offer_detail_body.add_widget(GlassCard(label("Demo cashback", 44, "H6", theme.PRIMARY), offer_detail,
+        label("Cashback is credited only after an eligible completed demo service purchase. No scratch card or real-money redemption.", 88)))
+    offer_detail_body.add_widget(button("Explore eligible demo bills", lambda: go("services")))
+    offer_detail_body.add_widget(button("Back to offers", lambda: go("promotions"), True))
+    offer_body.add_widget(button("View details", lambda: (setattr(offer_detail, "text", offer.text), go("offer_detail")), True))
+    nav(offer_detail_outer)
     def load_offer():
         offer.text = ""
         run(manager.auth_client.rewards, lambda data: setattr(offer, "text", data["offer"]), offer_status)
@@ -234,9 +242,32 @@ def install_service_screens(manager, make, nav, go, run):
     reward_body.add_widget(GlassCard(label("Lifetime demo cashback", 36, "Caption"), earned,
                                     label("Credited to checking. No scratch cards or redeemable balance.", 58)))
     reward_body.add_widget(reward_status)
+    reward_tiles = GridLayout(cols=2, spacing=dp(10), size_hint_y=None)
+    reward_tiles.bind(minimum_height=reward_tiles.setter("height"))
+    reward_body.add_widget(label("Earned rewards", 34, "H6", align="left"))
+    reward_body.add_widget(reward_tiles)
+    _, reward_detail_outer, reward_detail_body = make("reward_detail", "Reward details")
+    reward_detail = label("", 112, "H5")
+    reward_detail_body.add_widget(GlassCard(reward_detail))
+    reward_detail_body.add_widget(button("Back to rewards", lambda: go("rewards"), True))
+    nav(reward_detail_outer)
+    def open_reward(item):
+        reward_detail.text = "Cashback credited\n" + inr(item["cashback_minor"]) + "\n" + item["provider"]
+        go("reward_detail")
+    def show_reward_orders(data):
+        reward_tiles.clear_widgets()
+        for item in data["items"]:
+            if item["cashback_minor"] > 0:
+                reward_tiles.add_widget(GlassCard(PaymentTile(inr(item["cashback_minor"]), "gift-outline", lambda item=item: open_reward(item), branded=True)))
+        if not reward_tiles.children:
+            reward_tiles.add_widget(GlassCard(label("No earned rewards yet.", 72, "Caption")))
     def load_rewards():
         earned.text = ""
-        run(manager.auth_client.rewards, lambda data: setattr(earned, "text", inr(data["earned_minor"])), reward_status)
+        reward_tiles.clear_widgets()
+        def loaded(data):
+            earned.text = inr(data["earned_minor"])
+            run(manager.auth_client.service_orders, show_reward_orders, reward_status)
+        run(manager.auth_client.rewards, loaded, reward_status)
     rewards.bind(on_pre_enter=lambda *_: load_rewards())
     reward_body.add_widget(button("Refresh", load_rewards, True))
     nav(reward_outer)

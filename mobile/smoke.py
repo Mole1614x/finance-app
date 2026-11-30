@@ -17,7 +17,7 @@ def run():
             required = {"splash", "intro_1", "intro_2", "intro_3", "welcome", "signin", "signup", "phone", "otp", "app_pin", "permissions",
                         "home", "menu", "accounts", "send", "receive", "scan",
                         "transactions", "transaction_receipt", "services",
-                        "promotions", "analytics", "savings", "assistant", "payment_pin", "send_amount", "payment_ids", "add_bank", "service_providers", "service_product", "service_details", "service_bill", "service_confirm", "service_processing", "service_success", "service_failed", "personal_info", "rewards", "expense_calendar", "feature_hub", "smart_search", "invoice_preview", "active_sessions"}
+                        "promotions", "analytics", "savings", "assistant", "payment_pin", "send_amount", "payment_ids", "add_bank", "service_providers", "service_product", "service_details", "service_bill", "service_confirm", "service_processing", "service_success", "service_failed", "personal_info", "rewards", "expense_calendar", "feature_hub", "smart_search", "invoice_preview", "active_sessions", "send_id_entry", "send_id_review", "payment_processing", "payment_failed", "offer_detail", "reward_detail", "payment_id_settings", "security_settings", "notification_settings"}
             assert required <= set(manager.screen_names)
             assert gradient("header").size == (192,192)
             assert gradient("button").size == (192,192)
@@ -28,12 +28,15 @@ def run():
             strip = next(w for w in home_outer.children if getattr(w, "arth_feature_strip", False))
             scroll = next(w for w in home_outer.children if isinstance(w, ScrollView))
             assert strip.parent is home_outer and scroll.parent is home_outer
-            assert home_outer.children.index(strip) > home_outer.children.index(scroll)
+            assert home_outer.children.index(strip) < home_outer.children.index(scroll)
             assert strip.size_hint_y is None and strip.height > 0
             assert {"expense_calendar", "assistant", "smart_search", "feature_hub"} <= {
                 getattr(w, "arth_target", None) for w in strip.walk()
             }
-            assert app.title == "ARTH | Feature navigation v2"
+            assert app.title == "ARTH | Rupio refinement v3"
+            for name in ("send", "send_id_entry", "send_id_review", "payment_success", "service_bill", "service_success", "personal_info"):
+                screen = manager.get_screen(name)
+                assert any(getattr(w, "arth_fixed_action", None) for w in screen.arth_outer.children), name
             targets = {getattr(w, "arth_target", None) for w in home.walk()}
             assert {"expense_calendar", "assistant", "smart_search", "feature_hub"} <= targets
             hub_targets = {getattr(w, "arth_target", None) for w in manager.get_screen("feature_hub").walk()}
@@ -74,6 +77,7 @@ def run():
                     next(w for w in pad.walk()
                          if isinstance(w, ArthActionButton) and w.text == digit).dispatch("on_release")
                 assert pad.entry.text == "1234" and not pad.confirm.disabled
+                assert pad.indicator.text.count("●") == 4
                 pad.key("5")
                 assert pad.entry.text == "1234"
                 pad.reset()
