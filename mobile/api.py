@@ -86,9 +86,14 @@ class AuthClient:
         return self.call("/send", {"payment_id": identifier, "amount_minor": amount_minor},
                          namespace="/api/v1/payments", extra_headers={"Idempotency-Key": key})
 
-    def transactions(self, kind="all", offset=0):
+    def transactions(self, kind="all", offset=0, *, since=None, until=None):
         from urllib.parse import urlencode
-        query = urlencode({"kind": kind, "offset": offset, "limit": 20})
+        params = {"kind": kind, "offset": offset, "limit": 20}
+        if since is not None:
+            params["since"] = since
+        if until is not None:
+            params["until"] = until
+        query = urlencode(params)
         return self.call("?" + query, method="GET", namespace="/api/v1/transactions")
 
     def transaction(self, reference):

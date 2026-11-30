@@ -1,17 +1,22 @@
 """Native financial insights based on committed demo ledger transactions."""
+from calendar import Calendar
 from datetime import datetime, timezone
 from uuid import uuid4
+from kivy.uix.gridlayout import GridLayout
 from kivy.uix.switch import Switch
+from kivy.uix.widget import Widget
 from kivy.metrics import dp
 try:
     from .onboarding_ui import label, field, button
     from .dashboard_data import inr
     from .payment_data import parse_amount
+    from .expense_calendar import day_history_bounds
     from .ui_components import GlassCard
 except ImportError:
     from onboarding_ui import label, field, button
     from dashboard_data import inr
     from payment_data import parse_amount
+    from expense_calendar import day_history_bounds
     from ui_components import GlassCard
 
 def money(value):
@@ -60,11 +65,103 @@ def install_analytics_screens(manager, make, nav, go, run):
         run(lambda: manager.auth_client.set_budget(value, amount), saved, status)
     body.add_widget(button("Save budget", save_budget))
     body.add_widget(button("Refresh / select month", load, True))
+    body.add_widget(button("Expense calendar", lambda: go("expense_calendar"), True))
     body.add_widget(button("Savings goal", lambda: go("savings"), True))
     body.add_widget(button("Anomaly review", lambda: go("risk_review"), True))
     body.add_widget(button("Financial assistant", lambda: go("assistant"), True))
     body.add_widget(button("Home", lambda: go("home"), True))
     screen.bind(on_pre_enter=lambda *_: load())
+    nav(outer)
+
+    calendar, outer, body = make("expense_calendar", "Expense calendar")
+    body.add_widget(label("Demo transaction dates use UTC.", 36))
+    calendar_month = field("Month YYYY-MM")
+    body.add_widget(calendar_month)
+    totals = label("", 72)
+    body.add_widget(GlassCard(totals))
+    grid = GridLayout(cols=7, spacing=dp(2), size_hint_y=None)
+    grid.bind(minimum_height=grid.setter("height"))
+    body.add_widget(grid)
+    day_heading = label("", 72)
+    entries = label("", 60)
+    calendar_status = label("", 60)
+    body.add_widget(GlassCard(day_heading, entries))
+    body.add_widget(calendar_status)
+    selected_day = None
+    next_offset = None
+
+    def show_transactions(offset=0):
+        nonlocal next_offset
+        if selected_day is None:
+            return
+        since, until = day_history_bounds(selected_day)
+
+        def loaded(data):
+            nonlocal next_offset
+            lines = [
+                item["kind"].title() + " · " + money(item["amount_minor"])
+                for item in data["items"]
+            ]
+            if offset:
+                entries.text += "\n" + "\n".join(lines)
+            else:
+                entries.text = "\n".join(lines) or "No transactions on this date."
+            next_offset = data["next_offset"]
+            more.disabled = next_offset is None
+
+        run(lambda: manager.auth_client.transactions(offset=offset, since=since, until=until),
+            loaded, calendar_status)
+
+    def select_day(day, data):
+        nonlocal selected_day, next_offset
+        if getattr(manager, "dashboard_busy", False):
+            return
+        selected_day, next_offset = day, None
+        index = day.day - 1
+        day_heading.text = (
+            f"{day:%d %b %Y}\nReceived {money(data['daily_received_minor'][index])}"
+            f" · Spent {money(data['daily_spent_minor'][index])}"
+            f" · Cashback {money(data['daily_cashback_minor'][index])}"
+        )
+        entries.text = ""
+        more.disabled = True
+        show_transactions()
+
+    def show_calendar(data):
+        year, number = map(int, data["month"].split("-"))
+        totals.text = (
+            f"Received {money(data['received_minor'])} · Spent {money(data['spent_minor'])}"
+            f"\nCashback {money(data['cashback_minor'])}"
+        )
+        for weekday in ("M", "T", "W", "T", "F", "S", "S"):
+            grid.add_widget(label(weekday, 30))
+        for day in Calendar().itermonthdates(year, number):
+            if day.month == number:
+                grid.add_widget(button(str(day.day), lambda day=day: select_day(day, data), True))
+            else:
+                grid.add_widget(Widget(size_hint_y=None, height=dp(48)))
+
+    def load_calendar():
+        nonlocal selected_day, next_offset
+        if getattr(manager, "dashboard_busy", False):
+            return
+        selected_day, next_offset = None, None
+        more.disabled = True
+        grid.clear_widgets()
+        totals.text = day_heading.text = entries.text = ""
+        value = calendar_month.text.strip()
+        run(lambda: manager.auth_client.insights(value), show_calendar, calendar_status)
+
+    def enter_calendar(*_):
+        calendar_month.text = month.text
+        load_calendar()
+
+    more = button("Load more transactions", lambda: show_transactions(next_offset), True)
+    more.disabled = True
+    body.add_widget(more)
+    body.add_widget(button("Load month", load_calendar))
+    body.add_widget(button("Back to insights", lambda: go("analytics"), True))
+    calendar.bind(on_pre_enter=enter_calendar)
     nav(outer)
 
     savings, outer, body = make("savings", "Savings goal")
