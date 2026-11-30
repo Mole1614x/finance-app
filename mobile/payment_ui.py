@@ -61,6 +61,13 @@ def install_payment_screens(manager, make, nav, go, run):
     send_status = label("", 64)
     body.add_widget(label("Choose a recipient", 36, "H6", align="left"))
     body.add_widget(recipient)
+    def open_contact(number):
+        if manager.dashboard_busy or not manager.auth_client.access:
+            return
+        recipient.text = number
+        amount.text = ""
+        go("send")
+    manager.open_demo_contact = open_contact
     body.add_widget(label("Enter amount", 36, "H6", align="left"))
     amount_preview = label("₹0.00", 52, "H4", "#0FA85B")
     body.add_widget(amount_preview)
