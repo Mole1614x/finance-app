@@ -181,6 +181,15 @@ def install_dashboard(manager: ScreenManager, sign_out):
             recent.add_widget(label("No recent transactions yet.", 40, "Body2", theme.SECONDARY_TEXT, align="left"))
 
     home, outer, body = make("home")
+    # A fixed shortcut strip is a sibling of the scroll view, not part of it.
+    # This remains accessible even when the balance/history content is scrolled.
+    home_features = BoxLayout(orientation="vertical", size_hint_y=None,
+                              height=dp(136), padding=[dp(12), dp(4)], spacing=dp(2))
+    home_features.arth_feature_strip = True
+    glass_surface(home_features, radius=18, opacity=.95)
+    home_features.add_widget(section("Explore ARTH"))
+    home_features.add_widget(shortcut_grid(primary_features))
+    outer.add_widget(home_features, index=len(outer.children))
     body.spacing = dp(8)
     header = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(190),
                        spacing=dp(4), padding=[dp(18),dp(12)])
@@ -205,8 +214,6 @@ def install_dashboard(manager: ScreenManager, sign_out):
         ("Pay bills", "receipt", lambda: go("services")),
         ("Recharge", "cellphone", lambda: go("services")),
     )))
-    body.add_widget(section("Explore ARTH"))
-    body.add_widget(shortcut_grid(primary_features))
     body.add_widget(section("Quick pay"))
     people = GridLayout(cols=4, spacing=dp(3), size_hint_y=None)
     people.bind(minimum_height=people.setter("height"))
