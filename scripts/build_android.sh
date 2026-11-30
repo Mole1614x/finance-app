@@ -16,7 +16,8 @@ if [ "${GITHUB_ACTIONS:-}" = true ] && [ "${RUNNER_ENVIRONMENT:-}" = github-host
   mkdir -p "$GRADLE_USER_HOME"
   cat > "$GRADLE_USER_HOME/gradle.properties" <<'EOF'
 org.gradle.logging.stacktrace=all
-org.gradle.workers.max=2
+org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
+org.gradle.workers.max=1
 org.gradle.parallel=false
 EOF
 fi
