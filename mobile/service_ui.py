@@ -179,6 +179,7 @@ def install_service_screens(manager, make, nav, go, run):
         if not products:
             status.text = "No demo products available."
     def load():
+        selection.update(category=None, product=None)
         products.clear()
         categories.clear_widgets()
         run(manager.auth_client.service_catalog, show, status)
