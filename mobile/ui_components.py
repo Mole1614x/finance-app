@@ -155,10 +155,17 @@ class GlassCard(BoxLayout):
     def __init__(self, *widgets, **kwargs):
         super().__init__(orientation="vertical", size_hint_y=None,
                          padding=dp(14), spacing=dp(8), **kwargs)
+        self.arth_glass = True
         self.bind(minimum_height=self.setter("height"))
         glass_surface(self)
         for widget in widgets:
             self.add_widget(widget)
+
+    def add_widget(self, widget, *args, **kwargs):
+        super().add_widget(widget, *args, **kwargs)
+        for child in widget.walk(restrict=True):
+            if isinstance(child, ArthActionButton):
+                child.refresh_glass()
 
 
 class ActionRow(ButtonBehavior, BoxLayout):
