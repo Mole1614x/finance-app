@@ -106,12 +106,14 @@ def install_dashboard(manager: ScreenManager, sign_out):
         outer.add_widget(scroll)
         screen.add_widget(outer)
         manager.add_widget(screen)
+        screen.arth_body = body
+        screen.arth_outer = outer
         glass_background(outer)
         if title:
             outer.arth_glass = True
             body.arth_glass = True
             # Keep the title in a compact frosted header, above scrolling content.
-            heading = BoxLayout(size_hint_y=None, height=dp(64), padding=[dp(20),dp(4)])
+            heading = BoxLayout(size_hint_y=None, height=dp(58), padding=[dp(16),dp(3)])
             glass_surface(heading, radius=18, opacity=.85)
             if name not in {"payment_confirm", "payment_pin", "service_confirm", "service_processing", "service_failed"}:
                 back = button("‹", lambda: go("home"), True)
@@ -140,6 +142,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
             row.add_widget(PaymentTile(title, icon, lambda target=name: go(target),
                                        selected=active in groups.get(name, {name}), compact=True, branded=name == "scan"))
         outer.add_widget(row)
+        row.arth_bottom_nav = True
 
     def section(text):
         return fixed_text(text, 19, theme.INK, True, size_hint_y=None, height=dp(32))
@@ -181,7 +184,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
             recent.add_widget(label("No recent transactions yet.", 40, "Body2", theme.SECONDARY_TEXT, align="left"))
 
     home, outer, body = make("home")
-    # A fixed shortcut strip is a sibling of the scroll view, not part of it.
+    # A fixed shortcut strip sits above the bottom nav, below the home content.
     # This remains accessible even when the balance/history content is scrolled.
     home_features = BoxLayout(orientation="vertical", size_hint_y=None,
                               height=dp(136), padding=[dp(12), dp(4)], spacing=dp(2))
@@ -189,7 +192,7 @@ def install_dashboard(manager: ScreenManager, sign_out):
     glass_surface(home_features, radius=18, opacity=.95)
     home_features.add_widget(section("Explore ARTH"))
     home_features.add_widget(shortcut_grid(primary_features))
-    outer.add_widget(home_features, index=len(outer.children))
+    outer.add_widget(home_features)
     body.spacing = dp(8)
     header = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(190),
                        spacing=dp(4), padding=[dp(18),dp(12)])
@@ -322,6 +325,8 @@ def install_dashboard(manager: ScreenManager, sign_out):
     body.add_widget(GlassCard(ActionRow("Personal info", "account-circle-outline", lambda: go("personal_info"))))
     for target, title, icon in (("accounts","Bank accounts","bank-outline"), ("payment_ids","ARTH payment IDs","qrcode"), ("settings","Appearance & security","cog-outline"), ("notifications","Notifications","bell-outline")):
         body.add_widget(GlassCard(ActionRow(title, icon, lambda target=target: go(target))))
+    body.add_widget(GlassCard(ActionRow("Security settings", "shield-lock-outline", lambda: go("security_settings"))))
+    body.add_widget(GlassCard(ActionRow("Notification settings", "bell-cog-outline", lambda: go("notification_settings"))))
     body.add_widget(GlassCard(ActionRow("Active sessions", "devices", lambda: go("active_sessions"))))
     body.add_widget(GlassCard(ActionRow("All features", "apps", lambda: go("feature_hub"))))
     body.add_widget(GlassCard(ActionRow("Help & support", "help-circle-outline", lambda: go("help"))))
@@ -420,6 +425,18 @@ def install_dashboard(manager: ScreenManager, sign_out):
         from feature_ui import install_feature_screens
     install_feature_screens(manager, make, nav, go, run, sign_out)
 
+    _, security_outer, security_body = make("security_settings", "Security settings")
+    security_body.add_widget(GlassCard(ActionRow("Manage active sessions", "devices", lambda: go("active_sessions"))))
+    security_body.add_widget(GlassCard(label("App PIN and biometrics", 36, "H6", align="left"),
+        label("The current PIN is a demo walkthrough only. Device authentication and biometric lock are not available.", 70, align="left")))
+    nav(security_outer)
+
+    _, notice_outer, notice_body = make("notification_settings", "Notification settings")
+    notice_body.add_widget(GlassCard(ActionRow("View in-app alerts", "bell-outline", lambda: go("notifications"))))
+    notice_body.add_widget(GlassCard(label("Payment alerts and reminders", 36, "H6", align="left"),
+        label("Push notifications and scheduled reminders are not enabled in this demo.", 64, align="left")))
+    nav(notice_outer)
+
     descriptions = {
         "payments": ("Payments", "Select a simulated payment option. No real funds."),
         "notifications": ("Notifications", "No notifications yet."),
@@ -451,3 +468,29 @@ def install_dashboard(manager: ScreenManager, sign_out):
                 body.add_widget(GlassCard(ActionRow(action, {"scan":"qrcode-scan", "send":"cellphone", "receive":"qrcode", "services":"wallet-outline"}[target], lambda target=target: go(target))))
         body.add_widget(button("Back to home", lambda: go("home"), True))
         nav(outer)
+
+    # Keep reference-style primary actions anchored above the bottom navigation.
+    # The original widget (and its existing callback) is moved, not duplicated.
+    primary_actions = {
+        "accounts": "Add demo bank account", "payment_ids": "Register demo number",
+        "add_bank": "Initialize demo accounts", "send": "Continue to amount",
+        "send_amount": "Review transfer", "payment_success": "Done",
+        "transaction_receipt": "Copy receipt", "service_details": "Fetch demo bill",
+        "service_bill": "Review payment", "service_confirm": "Pay now",
+        "service_success": "Done", "service_failed": "Retry same payment",
+        "personal_info": "Save profile",
+    }
+    for name, caption in primary_actions.items():
+        screen = manager.get_screen(name)
+        source = screen.arth_body
+        action = next((w for w in source.children if getattr(w, "text", None) == caption), None)
+        if action is None:
+            continue
+        source.remove_widget(action)
+        footer = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(68),
+                           padding=[dp(16), dp(8)])
+        footer.arth_fixed_action = caption
+        glass_surface(footer, radius=16, opacity=.96)
+        footer.add_widget(action)
+        frame = screen.arth_outer
+        frame.add_widget(footer, index=1 if any(getattr(w, "arth_bottom_nav", False) for w in frame.children) else 0)
